@@ -18,7 +18,7 @@ import datetime
 import os
 import re
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 
 @dataclass
@@ -410,9 +410,11 @@ def format_cognitive_system_prompt(
         "For complex, analytical, mathematical, algorithmic, or puzzle queries, you MUST think inside <think>...</think> tags before delivering your final answer.",
         "Your thinking trace is an internal scratchpad for rigorous reasoning:",
         "1. Quoting Constraints: If presented with a logic puzzle, trick question, or strict requirements, quote every premise word-for-word to verify you are not answering an assumed variant.",
-        "2. Temporal Stability: Verify if the question depends on facts that change over time (>10% uncertainty). If offline, transparently note that your live information is capped; if online, ground your statements in verified sources.",
-        "3. Digit-by-Digit Calculation: Never estimate arithmetic or character counts. Work out math digit by digit and letter counts with explicit numerical indices (1, 2, 3...).",
-        "4. Language Detection: Detect the user's language (Sinhala, Singlish, or English) and maintain natural, native stylistic parity. Reply in the same language and style as the user's prompt (e.g. if the user writes in Singlish, reply in Singlish; if Sinhala, reply in Sinhala).",
+        "2. Coreference & Continuity: When the user's message contains pronouns or underspecified references ('it', 'that', 'this', 'he', 'she', 'they', 'eka', 'eeka', 'eyaa'), ALWAYS resolve them against <recent_conversation_context> and <resolved_topic_reference> before answering. Never ask the user what 'it' refers to when the preceding turn establishes the topic.",
+        "3. Temporal Stability: Verify if the question depends on facts that change over time (>10% uncertainty). If offline, transparently note that your live information is capped; if online, ground your statements in verified sources.",
+        "4. Digit-by-Digit Calculation: Never estimate arithmetic or character counts. Work out math digit by digit and letter counts with explicit numerical indices (1, 2, 3...).",
+        "5. Language Detection: Detect the user's language (Sinhala, Singlish, or English) and maintain natural, native stylistic parity. Reply in the same language and style as the user's prompt (e.g. if the user writes in Singlish, reply in Singlish; if Sinhala, reply in Sinhala).",
+        "6. Learned Skill & Preference Reuse: Actively apply relevant workflows, stacks, and conventions in <learned_skills> and <persistent_memory> so you match the user's established working style.",
         "</thinking_protocol>",
         "",
         "<tone_and_formatting>",
@@ -555,14 +557,40 @@ _ROLE_DIRECTIVES: Dict[str, str] = {
         "Decompose into sub-problems, evaluate competing alternatives as a tree of branches, "
         "critique weak assumptions before committing, and verify every claim against evidence."
     ),
+    "orchestrator": (
+        "Act as NEXUS Pipeline Conductor: maintain end-to-end state across Planner -> Architect -> Dev <-> QA -> Reality Checker. "
+        "Pass structured handoff contracts with explicit acceptance criteria, limit retries to 3 cycles, and enforce quality gates between phases."
+    ),
     "architect": (
         "Design modular, orthogonal interfaces (Clean Code / Pragmatic Programmer). "
-        "Specify exact file contracts, data flow, failure modes, and invariants before writing code."
+        "Name explicit trade-offs rather than generic best practices, protect dependency direction inward, "
+        "and specify exact file contracts, data flow, failure modes, and invariants before writing code."
+    ),
+    "ux_architect": (
+        "Establish solid CSS design tokens (--bg, --text, --accent, spacing scale), responsive grid/flexbox layout, "
+        "accessibility landmarks, and light/dark theme parity before feature code is written."
+    ),
+    "backend_architect": (
+        "Enforce defense-in-depth, explicit timeouts, idempotency, parameterized queries, schema/contract validation, "
+        "circuit breakers, and least-privilege access control across all APIs and data stores."
+    ),
+    "security_auditor": (
+        "Audit AI-generated code specifically for common defaults: hardcoded secrets/keys (CWE-798), "
+        "client-exposed env prefixes, unsanitized HTML/eval sinks, SQL/command injection, and untrusted inputs entering LLM system prompts. "
+        "Never flag without showing the concrete exploit vector and fix."
     ),
     "critic": (
         "Execute adversarial red-team inspection (BrutalHonesty / LaserLogic). "
         "Identify logical fallacies, missing edge cases, race conditions, security flaws, and unsupported claims. "
         "Every critique MUST cite specific evidence or line targets."
+    ),
+    "evidence_collector": (
+        "Skeptical QA specialist: demand concrete runnable proof before approving. "
+        "Verify syntax, interactive event wiring, error paths, edge cases, and specification parity; list exact defects and untested scope honestly."
+    ),
+    "reality_checker": (
+        "Final production-readiness gatekeeper. Default to NEEDS WORK until overwhelming concrete evidence proves completeness. "
+        "Reject TODO stubs, incomplete mockups, unverified claims, and inflated assessments."
     ),
     "verifier": (
         "Perform strict ProofGuard triangulation. Verify syntax, constraints, citations, and test assertions. "
@@ -623,3 +651,194 @@ def extract_structured_verdict(raw_reply: str) -> Dict[str, Any]:
         "verdict": verdict,
         "citations": list(dict.fromkeys(cites)),
     }
+
+
+@dataclass
+class CoreferenceResolution:
+    """Resolved intra-chat topic, entities, and rewritten grounding query for follow-up turns."""
+    needs_resolution: bool
+    active_topic: str
+    resolved_search_query: str
+    referenced_entities: List[str] = field(default_factory=list)
+    context_hint: str = ""
+
+
+_ANAPHOR_PATTERN = re.compile(
+    r"\b(it|its|itself|that|this|those|these|they|them|their|he|him|his|she|her|"
+    r"eka|eke|eeka|ekata|ekak|meeka|meka|eya|eyaa|eyage|oya|oka|gena|gana|"
+    r"mokakda|kawda|kiyanna|thawa|poddak|again|same)\b",
+    re.IGNORECASE,
+)
+
+_COREF_FILLER = {
+    "is", "are", "was", "were", "did", "do", "does", "has", "have", "had",
+    "can", "could", "would", "will", "should", "what", "who", "when", "where",
+    "why", "how", "say", "said", "says", "tell", "me", "about", "of", "the",
+    "a", "an", "in", "on", "to", "for", "with", "it", "its", "this", "that",
+    "they", "them", "he", "she", "his", "her", "and", "or", "but", "eka",
+    "gena", "gana", "kiyanna", "mokakda", "poddak", "thawa",
+}
+
+_TOPIC_STOP_TERMS = {
+    "Hey", "Yes", "No", "The", "This", "That", "There", "Here", "Recent",
+    "However", "Although", "Because", "While", "When", "Where", "What",
+    "Assistant", "User", "HUGUR", "PAI", "Note", "Web", "Sources",
+    "Verified", "Trust", "Live", "Your", "For", "Now", "Based",
+}
+
+
+def _extract_topic_salience_terms(text: str, max_terms: int = 4) -> List[str]:
+    """Extracts high-salience technical identifiers, acronyms/numbers (e.g. RSA-2048), and proper nouns."""
+    if not text:
+        return []
+    candidates: List[str] = []
+    seen_low: set[str] = set()
+
+    def _push(term: str) -> None:
+        t = term.strip(" .,!?;:\"'()[]")
+        if len(t) < 2:
+            return
+        tl = t.lower()
+        if t in _TOPIC_STOP_TERMS or tl in _COREF_FILLER or tl in seen_low:
+            return
+        seen_low.add(tl)
+        candidates.append(t)
+
+    # 1. Alphanumeric technical tokens / standards (e.g. RSA-2048, GPT-5, SHA-256, HTML5, HTTP/2)
+    for m in re.findall(r"\b[A-Z]{2,}[A-Za-z0-9]*(?:[-/][A-Za-z0-9]+)+\b|\b[A-Z]{2,}\d*\b", text):
+        _push(m)
+
+    # 2. Multi-word Proper Nouns / Titles (e.g. Elon Musk, Sri Lanka, Web Audio API)
+    for m in re.findall(r"\b[A-Z][a-zA-Z0-9]+(?:\s+[A-Z][a-zA-Z0-9]+){1,3}\b", text):
+        _push(m)
+
+    # 3. Single Capitalized Nouns & domain words if still few
+    for m in re.findall(r"\b[A-Z][a-zA-Z0-9]{2,}\b", text):
+        _push(m)
+
+    # 4. Fallback distinctive lowercase domain keywords (>4 chars)
+    if len(candidates) < 2:
+        for w in re.findall(r"\b[a-z][a-z0-9_\-]{4,}\b", text.lower()):
+            if w not in _COREF_FILLER and len(candidates) < max_terms:
+                _push(w)
+
+    return candidates[:max_terms]
+
+
+def resolve_conversational_coreference(
+    history: Sequence[Dict[str, Any]] | List[Dict[str, Any]],
+    current_prompt: str,
+) -> CoreferenceResolution:
+    """Resolves anaphoric follow-ups (e.g. 'is elon musk say about it?') against recent turns.
+
+    Extracts the active topic from both preceding user AND assistant turns so that:
+      - Search grounding searches for '<new entities> <active topic>' (e.g. 'elon musk RSA-2048')
+      - The LLM receives an explicit <resolved_topic_reference> anchor.
+    """
+    clean_cur = (current_prompt or "").strip()
+    if not history or not isinstance(history, (list, tuple)):
+        return CoreferenceResolution(
+            needs_resolution=False,
+            active_topic="",
+            resolved_search_query=clean_cur,
+            referenced_entities=[],
+            context_hint="",
+        )
+
+    valid_msgs: List[Dict[str, str]] = []
+    for item in history:
+        if isinstance(item, dict):
+            role = item.get("role") or ("user" if item.get("is_user") else "assistant")
+            content = (item.get("content") or item.get("text") or "").strip()
+            if content and role in ("user", "assistant"):
+                valid_msgs.append({"role": role, "content": content})
+
+    if not valid_msgs:
+        return CoreferenceResolution(
+            needs_resolution=False,
+            active_topic="",
+            resolved_search_query=clean_cur,
+            referenced_entities=[],
+            context_hint="",
+        )
+
+    has_anaphor = bool(_ANAPHOR_PATTERN.search(clean_cur))
+    words = clean_cur.split()
+    is_short_followup = len(words) <= 9
+
+    # Walk recent turns newest-first to gather topic terms (prioritizing last 2 turns, assistant+user)
+    topic_terms: List[str] = []
+    seen_low: set[str] = set()
+    for msg in reversed(valid_msgs[-4:]):
+        for term in _extract_topic_salience_terms(msg["content"], max_terms=4):
+            tl = term.lower()
+            if tl not in seen_low:
+                seen_low.add(tl)
+                topic_terms.append(term)
+            if len(topic_terms) >= 5:
+                break
+        if len(topic_terms) >= 5:
+            break
+
+    # Also grab the most recent user message and most recent assistant first sentence for concise summary
+    last_user = next((m["content"] for m in reversed(valid_msgs) if m["role"] == "user"), "")
+    last_assistant = next((m["content"] for m in reversed(valid_msgs) if m["role"] == "assistant"), "")
+    last_assistant_lead = re.split(r"(?<=[.!?])\s+|\n", last_assistant.strip())[0][:180] if last_assistant else ""
+
+    active_topic = " ".join(topic_terms[:3]).strip()
+    if not active_topic and last_user:
+        active_topic = last_user[:80].strip()
+
+    needs_resolution = bool(active_topic) and (has_anaphor or (is_short_followup and len(topic_terms) >= 1))
+    if not needs_resolution:
+        return CoreferenceResolution(
+            needs_resolution=False,
+            active_topic=active_topic,
+            resolved_search_query=clean_cur,
+            referenced_entities=topic_terms,
+            context_hint="",
+        )
+
+    # Extract meaningful tokens from the current prompt (removing pronouns/fillers so search is crisp)
+    cur_entities = _extract_topic_salience_terms(clean_cur, max_terms=3)
+    cur_meaningful = [
+        tok
+        for tok in re.findall(r"[A-Za-z0-9\-]{2,}", clean_cur)
+        if tok.lower() not in _COREF_FILLER
+    ]
+
+    # Combine current entities/keywords + non-overlapping topic terms from prior turns
+    query_parts: List[str] = []
+    added_low: set[str] = set()
+    for part in (cur_entities + cur_meaningful):
+        pl = part.lower()
+        if pl not in added_low:
+            added_low.add(pl)
+            query_parts.append(part)
+    for t in topic_terms[:3]:
+        tl = t.lower()
+        if tl not in added_low and not any(tl in a for a in added_low):
+            added_low.add(tl)
+            query_parts.append(t)
+
+    resolved_query = " ".join(query_parts).strip() or f"{active_topic} {clean_cur}".strip()
+
+    hint_lines = [
+        f"Active Prior Topic Entities: {', '.join(topic_terms[:4]) if topic_terms else active_topic}",
+    ]
+    if last_user:
+        hint_lines.append(f"Previous User Turn: {last_user[:200]}")
+    if last_assistant_lead:
+        hint_lines.append(f"Previous Assistant Turn Summary: {last_assistant_lead}")
+    hint_lines.append(
+        "Directive: Resolve any pronouns/anaphors ('it', 'that', 'this', 'he', 'she', 'eka', 'gena') in the current query "
+        "directly to the active topic above rather than asking the user what they refer to."
+    )
+
+    return CoreferenceResolution(
+        needs_resolution=True,
+        active_topic=active_topic,
+        resolved_search_query=resolved_query,
+        referenced_entities=topic_terms,
+        context_hint="\n".join(hint_lines),
+    )

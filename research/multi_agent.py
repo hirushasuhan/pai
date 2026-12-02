@@ -54,12 +54,16 @@ try:
     from research.crash_reasoning_mcp import CRASHTracker
     from research.reasoning_engine import RadialExplorer
     from research.thinking_engine import extract_structured_verdict, format_role_cognitive_prompt
+    from research.skill_learner import SkillDistiller, classify_nexus_runbook, format_nexus_handoff
+    from research.agency_registry import build_agent_persona_context, resolve_agent_mentions
 except ModuleNotFoundError:
     try:
         from thought_graph import SubconsciousBlackboard, ThoughtGraph
         from crash_reasoning_mcp import CRASHTracker
         from reasoning_engine import RadialExplorer
         from thinking_engine import extract_structured_verdict, format_role_cognitive_prompt
+        from skill_learner import SkillDistiller, classify_nexus_runbook, format_nexus_handoff
+        from agency_registry import build_agent_persona_context, resolve_agent_mentions
     except ImportError:  # pragma: no cover
         SubconsciousBlackboard = None  # type: ignore
         ThoughtGraph = None  # type: ignore
@@ -67,6 +71,11 @@ except ModuleNotFoundError:
         RadialExplorer = None  # type: ignore
         extract_structured_verdict = None  # type: ignore
         format_role_cognitive_prompt = None  # type: ignore
+        SkillDistiller = None  # type: ignore
+        classify_nexus_runbook = None  # type: ignore
+        format_nexus_handoff = None  # type: ignore
+        build_agent_persona_context = None  # type: ignore
+        resolve_agent_mentions = None  # type: ignore
 
 
 SYNC_TOOL_NAME = "sync_project_file"
@@ -1375,7 +1384,7 @@ class MultiAgentTeam:
 
     @staticmethod
     def _objective_verify_code_blocks(blocks: List[Tuple[str, str]]) -> Tuple[bool, List[str]]:
-        """Runs deterministic syntax/structural verification across generated code blocks."""
+        """Runs deterministic syntax, AI-Code Security Audit (CWE checks), and Reality-Checker stub verification."""
         issues: List[str] = []
         for fname, body in blocks:
             ext = Path(fname).suffix.lower()
@@ -1392,6 +1401,18 @@ class MultiAgentTeam:
             elif ext in (".js", ".ts", ".css"):
                 if abs(body.count("{") - body.count("}")) > 2:
                     issues.append(f"{fname}: Unbalanced curly braces ({{={body.count('{')}, }}={body.count('}')})")
+
+            # AI-Generated Code Security Auditor checks (CWE-798 hardcoded secrets, eval sinks)
+            secret_hit = ingest.scan_secret_content(body)
+            if secret_hit is not None:
+                issues.append(f"{fname}: Security Audit (CWE-798) detected potential hardcoded secret ({secret_hit}).")
+            if ext in (".js", ".ts", ".html") and re.search(r"(?:^|[^\w.])eval\s*\(", body):
+                issues.append(f"{fname}: Security Audit (CWE-95) flagged unsafe eval() call in client script.")
+
+            # Reality Checker: reject unfinished stub markers
+            if re.search(r"(?:\bTODO:\s*implement\b|\bFIXME\b|\bNotImplementedError\s*\(\s*\))", body):
+                issues.append(f"{fname}: Reality Checker flagged unfinished TODO/NotImplementedError placeholder.")
+
         return len(issues) == 0, issues
 
     def run_collaborative_workflow(
@@ -1404,23 +1425,79 @@ class MultiAgentTeam:
         deep_think: bool = True,
         max_quality_rounds: int = 3,
         topology: str = "sequential_pipeline",
+        runbook: str = "auto",
+        learned_skills_context: str = "",
+        summoned_agents: Optional[List[Dict[str, Any]]] = None,
     ) -> Dict[str, Any]:
         """
-        Executes an end-to-end multi-agent SDLC & Deep Reasoning workflow:
+        Executes an end-to-end multi-agent SDLC & NEXUS Deep Reasoning workflow:
         0. Explorer: Read-only codebase reconnaissance & symbol citations
-        1. PM & Planner: Deep Tree/Chain decomposition & WBS plan (REQUEST -> Senior Dev)
+        1. PM & Planner: NEXUS Runbook selection + WBS plan
         2. Optional GraphQL Schema Discovery
-        3. Domain-Adaptive Specialist Dev: Procedural assets (game) OR Architecture/Security/Research specialization
-        4. Senior Dev: Complete implementation grounded in ThoughtGraph & SubconsciousBlackboard
-        5. QA Engineer + Objective Syntax/Structural Verification Gate
+        3. Domain-Adaptive Specialist Dev (Frontend/UX, Backend/Software Architect, Security Auditor, Graphics/Audio, or @summoned Agency Roles)
+        4. Senior Dev: Complete implementation grounded in NEXUS handoff, ThoughtGraph & Learned Skills
+        5. QA Engineer & Reality Checker + Objective Security/Syntax Gate
         6. Multi-Round Self-Healing Debug & Refinement Loop (up to max_quality_rounds)
-        7. Zero-Incomplete-Leaves Gate & PM Atomic Disk Sync.
+        7. Zero-Incomplete-Leaves Gate, PM Atomic Disk Sync & Skill Distillation.
         """
+        active_summoned: List[Dict[str, Any]] = []
+        seen_sum_ids = set()
+        for ag in (summoned_agents or []):
+            aid = str(ag.get("id") or "")
+            if aid and aid not in seen_sum_ids:
+                seen_sum_ids.add(aid)
+                active_summoned.append(ag)
+        if resolve_agent_mentions is not None:
+            m_res = resolve_agent_mentions(task_prompt)
+            for ag in m_res.matched_agents:
+                aid = str(ag.get("id") or "")
+                if aid and aid not in seen_sum_ids:
+                    seen_sum_ids.add(aid)
+                    active_summoned.append(ag)
+
+        summoned_by_role: Dict[str, List[Dict[str, Any]]] = {}
+        for ag in active_summoned:
+            summoned_by_role.setdefault(str(ag.get("nexus_role") or "specialist_developer"), []).append(ag)
+        summoned_ctx_xml = (
+            build_agent_persona_context(active_summoned, max_chars=2600)
+            if active_summoned and build_agent_persona_context is not None
+            else ""
+        )
+
         domain = self._classify_task_domain(task_prompt)
+        selected_runbook = (
+            classify_nexus_runbook(task_prompt, requested_runbook=runbook)
+            if classify_nexus_runbook is not None
+            else {"slug": "startup_mvp", "mode": "NEXUS-Sprint", "title": "Startup MVP", "checklist": []}
+        )
+        effective_skills_ctx = learned_skills_context
+        if not effective_skills_ctx and SkillDistiller is not None:
+            try:
+                effective_skills_ctx, _ = SkillDistiller().build_skills_context(query=task_prompt, max_chars=1400)
+            except Exception:
+                effective_skills_ctx = ""
+        if summoned_ctx_xml:
+            effective_skills_ctx = f"{summoned_ctx_xml}\n\n{effective_skills_ctx}".strip()
+
         results: Dict[str, Any] = {
             "task": task_prompt,
             "domain": domain,
             "topology": topology,
+            "nexus_runbook": {
+                "slug": selected_runbook.get("slug"),
+                "mode": selected_runbook.get("mode"),
+                "title": selected_runbook.get("title"),
+            },
+            "summoned_agents": [
+                {
+                    "id": a.get("id"),
+                    "short_alias": a.get("short_alias") or a.get("id"),
+                    "name": a.get("name"),
+                    "division": a.get("division"),
+                    "nexus_role": a.get("nexus_role"),
+                }
+                for a in active_summoned
+            ],
             "deep_think": bool(deep_think),
             "plan": "",
             "graphql_context": "",
@@ -1438,6 +1515,7 @@ class MultiAgentTeam:
             "crash_summary": {},
             "blackboard_insights": [],
             "zero_incomplete_leaves": True,
+            "learned_skill": None,
         }
         self._service_offline = False
         self._last_error = ""
@@ -1518,10 +1596,16 @@ class MultiAgentTeam:
             content_preview=f"Deconstruct objective into actionable milestones: '{task_prompt[:80]}...'",
         )
 
+        planner_findings = explorer_findings
+        if summoned_by_role.get("planner") or summoned_by_role.get("project_manager"):
+            lead_planners = (summoned_by_role.get("project_manager") or []) + (summoned_by_role.get("planner") or [])
+            p_ctx = "\n\n".join(str(a.get("system_prompt") or "")[:900] for a in lead_planners[:2])
+            planner_findings = f"[Summoned Strategy / Architecture Role(s)]\n{p_ctx}\n\n{explorer_findings}".strip()
+
         plan_res = self.run_implementation_planning(
             task_prompt=task_prompt,
             project_dir=active_project_dir,
-            exploration_findings=explorer_findings,
+            exploration_findings=planner_findings,
         )
         plan_out = plan_res.get("plan", "")
         results["plan"] = plan_out
@@ -1571,7 +1655,16 @@ class MultiAgentTeam:
                 results["graphql_context"] = sparse_sdl
 
         # ------------------------------------------------------------- 3. Domain-Adaptive Specialist Developer
-        if domain == "game_simulation":
+        if summoned_by_role.get("specialist_developer"):
+            spec_agents = summoned_by_role["specialist_developer"]
+            spec_names = ", ".join(str(a.get("name") or a.get("id")) for a in spec_agents[:2])
+            spec_preview = f"Execute summoned specialist workflow: {spec_names}"
+            spec_role = f"Agency Specialist: {spec_names}"
+            specialist_instructions = (
+                "\n\n".join(str(a.get("system_prompt") or "")[:1200] for a in spec_agents[:2])
+                + "\n\nDeliver concrete, runnable specifications, interfaces, components, and edge-case checks grounded in your role's standards."
+            )
+        elif domain == "game_simulation":
             spec_preview = "Generate procedural canvas asphalt textures, CCTV CRT scanlines, and Web Audio API synthesizer"
             spec_role = "Graphics, Textures & Audio Specialist"
             specialist_instructions = (
@@ -1679,9 +1772,23 @@ class MultiAgentTeam:
         )
 
         coder_context = (
-            f"Goal:\n{task_prompt}\n\n"
-            f"Plan:\n{plan_out}\n\n"
-            f"Specialist Assets:\n{specialist_out[:1200]}...\n\n"
+            format_nexus_handoff(
+                from_role=f"Planner & {spec_role}",
+                to_role="Senior Software Engineer",
+                phase=f"{selected_runbook.get('mode', 'NEXUS-Sprint')} / Build",
+                objective=task_prompt,
+                current_state=f"Plan:\n{plan_out[:900]}\n\nSpecialist Assets:\n{specialist_out[:900]}",
+                relevant_files=results.get("critical_files") or [],
+                acceptance_criteria=selected_runbook.get("checklist") or [],
+                learned_skills_context=effective_skills_ctx,
+            )
+            + "\n\n"
+            if format_nexus_handoff is not None
+            else (
+                f"Goal:\n{task_prompt}\n\n"
+                f"Plan:\n{plan_out}\n\n"
+                f"Specialist Assets:\n{specialist_out[:1200]}...\n\n"
+            )
         )
         if blackboard is not None:
             bb_txt = blackboard.format_context(max_chars=2200)
@@ -1758,11 +1865,21 @@ class MultiAgentTeam:
                 if domain == "game_simulation"
                 else "2. Architectural & edge-case audit: Verify error handling, security boundaries, and acceptance criteria.\n"
             )
+            qa_system_role = "Lead QA Engineer & Reality Checker"
+            qa_summoned_extra = ""
+            if summoned_by_role.get("qa_engineer"):
+                qa_ags = summoned_by_role["qa_engineer"]
+                qa_system_role = ", ".join(str(a.get("name") or a.get("id")) for a in qa_ags[:2])
+                qa_summoned_extra = (
+                    "\n\nSummoned Audit Criteria:\n"
+                    + "\n".join(str(a.get("system_prompt") or "")[:900] for a in qa_ags[:2])
+                )
             qa_instructions = (
                 "Perform comprehensive code review and automated quality assurance:\n"
                 "1. Syntax and structure check (unclosed braces, undefined functions, missing IDs/imports).\n"
                 + qa_focus
                 + "3. State your verdict clearly: 'VERDICT: PASS' or 'VERDICT: REVISE' with details in 2-3 sentences."
+                + qa_summoned_extra
             )
             qa_prompt = f"Task: {task_prompt}\nCandidate Code Summary:\n{code_out[:1800]}"
             if not obj_ok:
@@ -1772,7 +1889,7 @@ class MultiAgentTeam:
 
             qa_out = self._call_agent_persona(
                 role="qa_engineer",
-                system_role="Lead QA Engineer & Code Auditor",
+                system_role=qa_system_role,
                 instructions=qa_instructions,
                 user_prompt=qa_prompt,
                 timeout=180.0,
@@ -1885,6 +2002,24 @@ class MultiAgentTeam:
                 else:
                     results["sync_errors"][fname] = sync_msg
 
+        if SkillDistiller is not None and results["code_updates"] and not self._service_offline:
+            try:
+                learned = SkillDistiller().learn_from_sprint(
+                    task_prompt=task_prompt,
+                    code_updates=results["code_updates"],
+                    qa_verdict=qa_out,
+                    plan=plan_out,
+                    workspace_dir=str(active_project_dir or ""),
+                )
+                if learned is not None:
+                    results["learned_skill"] = {
+                        "skill_id": learned.skill_id,
+                        "name": learned.name,
+                        "usage_count": learned.usage_count,
+                    }
+            except Exception:
+                pass
+
         self.log_and_display_message(
             sender="project_manager",
             recipient="user",
@@ -1892,3 +2027,126 @@ class MultiAgentTeam:
             content_preview="Sprint release approved and deployed. Active project files ready for execution.",
         )
         return results
+
+    def run_summoned_agent_panel(
+        self,
+        task_prompt: str,
+        summoned_agents: List[Dict[str, Any]],
+        context_prompt: str = "",
+        learned_skills_context: str = "",
+        max_agents: int = 3,
+    ) -> Dict[str, Any]:
+        """Executes a sequential collaborative panel directly in Chat for 2+ @mentioned Agency roles."""
+        role_order = {"project_manager": 0, "planner": 1, "specialist_developer": 2, "qa_engineer": 3, "debugger": 3}
+        ordered = sorted(summoned_agents[:max_agents], key=lambda a: role_order.get(str(a.get("nexus_role") or "specialist_developer"), 2))
+        if not ordered:
+            return {"success": False, "response": "", "messages": [], "summoned_agents": []}
+
+        prior_outputs: List[Tuple[str, str]] = []
+        self._service_offline = False
+        self._last_error = ""
+
+        for idx, ag in enumerate(ordered):
+            handle = str(ag.get("short_alias") or ag.get("id"))
+            ag_name = str(ag.get("name") or handle)
+            slot = str(ag.get("nexus_role") or "specialist_developer")
+            is_last = idx == len(ordered) - 1
+            is_qa = slot in ("qa_engineer", "debugger")
+
+            handoff_block = ""
+            if prior_outputs and format_nexus_handoff is not None:
+                prev_name, prev_text = prior_outputs[-1]
+                handoff_block = format_nexus_handoff(
+                    from_role=prev_name,
+                    to_role=ag_name,
+                    phase="Panel Build / Critique" if not is_last else "Final Synthesis / Gate",
+                    objective=task_prompt,
+                    current_state=prev_text[:1100],
+                    acceptance_criteria=[
+                        "Apply your role's concrete methodology cleanly",
+                        "Eliminate placeholders and verify completeness" if is_last else "Produce clear actionable specs for the next specialist",
+                    ],
+                    learned_skills_context=learned_skills_context if is_last else "",
+                )
+            elif prior_outputs:
+                handoff_block = f"Previous specialist ({prior_outputs[-1][0]}) output:\n{prior_outputs[-1][1][:1100]}"
+
+            role_instructions = (
+                f"{str(ag.get('system_prompt') or '')}\n\n"
+                + (
+                    "Review all prior specialist outputs rigorously, address any gaps, and deliver the COMPLETE, cohesive final deliverable honoring the user's request cleanly."
+                    if is_last and not is_qa
+                    else (
+                        "Perform your specialized verification/security audit across the prior output, fix any flaws directly, and present both the verified deliverable and concise audit findings."
+                        if is_last and is_qa
+                        else "Contribute your specialist domain analysis, architecture, or assets clearly so the next agent can build directly on it."
+                    )
+                )
+            )
+            if idx == 0:
+                self.log_and_display_message(
+                    sender="project_manager",
+                    recipient=slot,
+                    performative="REQUEST",
+                    content_preview=f"Engage @{handle} ({ag_name}) on: '{task_prompt[:75]}'",
+                )
+            else:
+                self.log_and_display_message(
+                    sender=str(ordered[idx - 1].get("nexus_role") or "specialist_developer"),
+                    recipient=slot,
+                    performative="INFORM",
+                    content_preview=f"NEXUS Handoff -> @{handle} ({ag_name})",
+                )
+
+            usr_p = (
+                f"User Request:\n{task_prompt}\n"
+                + (f"\nWorkspace/Chat Context:\n{context_prompt[:1800]}\n" if context_prompt else "")
+                + (f"\n{handoff_block}\n" if handoff_block else "")
+            )
+            out = self._call_agent_persona(
+                role=slot,
+                system_role=ag_name,
+                instructions=role_instructions,
+                user_prompt=usr_p,
+                timeout=180.0,
+            )
+            if self._service_offline:
+                return {"success": False, "error": self._last_error, "response": "", "messages": []}
+            prior_outputs.append((f"@{handle} ({ag_name})", out.strip()))
+
+        fipa_events = [
+            {
+                "sender": m.sender_role,
+                "recipient": m.recipient_role,
+                "performative": m.performative,
+                "content": m.content,
+                "timestamp": m.timestamp,
+            }
+            for m in getattr(self, "conversation_log", [])
+        ]
+
+        final_agent_label, final_reply = prior_outputs[-1]
+        handoff_summary = "\n\n".join(
+            f"**{lbl}**:\n{txt[:700]}" for lbl, txt in prior_outputs[:-1]
+        )
+        return {
+            "success": True,
+            "response": final_reply,
+            "thinking": (
+                f"Multi-Agent @Mention Panel ({len(ordered)} specialists: "
+                + " -> ".join(lbl for lbl, _ in prior_outputs)
+                + ")\n\n"
+                + handoff_summary
+            ).strip(),
+            "messages": fipa_events,
+            "summoned_agents": [
+                {
+                    "id": a.get("id"),
+                    "short_alias": a.get("short_alias") or a.get("id"),
+                    "name": a.get("name"),
+                    "division": a.get("division"),
+                    "nexus_role": a.get("nexus_role"),
+                }
+                for a in ordered
+            ],
+        }

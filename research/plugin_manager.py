@@ -241,16 +241,42 @@ class PluginBundleManager:
         self.plugins_json_path.write_text(json.dumps(curr, indent=2), encoding="utf-8")
         return True, scan
 
-    def format_active_skills_context(
+    @staticmethod
+    def _expand_semantic_tokens(query: str) -> set[str]:
+        """Extracts tokens and cross-lingual (Singlish/English) workflow synonyms for skill matching."""
+        q_low = (query or "").lower()
+        tokens = set(re.findall(r"[a-zA-Z0-9_]{2,}", q_low))
+        synonym_map = {
+            "webapp": {"web", "html", "css", "javascript", "frontend", "ui", "website", "app"},
+            "website": {"web", "html", "css", "javascript", "frontend", "ui"},
+            "html": {"web", "webapp", "css", "javascript", "frontend", "dom"},
+            "hadanna": {"build", "create", "develop", "app", "web", "workflow"},
+            "hadamu": {"build", "create", "develop", "app", "web", "workflow"},
+            "api": {"backend", "fastapi", "rest", "endpoint", "server", "database", "sql"},
+            "game": {"canvas", "threejs", "animation", "loop", "audio", "physics"},
+            "security": {"audit", "auth", "secret", "xss", "sqli", "hardening", "owasp"},
+            "bug": {"debug", "fix", "error", "trace", "qa", "test"},
+            "error": {"debug", "fix", "bug", "qa"},
+            "ui": {"ux", "css", "design", "frontend", "responsive", "accessibility"},
+        }
+        expanded = set(tokens)
+        for tok in list(tokens):
+            if tok in synonym_map:
+                expanded.update(synonym_map[tok])
+        if "web app" in q_low or "webapp" in q_low:
+            expanded.update({"web", "html", "css", "javascript", "frontend", "webapp"})
+        return expanded
+
+    def select_active_skills(
         self,
         query: str = "",
         base_catalog: Optional[Sequence[Dict[str, Any]]] = None,
-        max_chars: int = 2400,
-    ) -> str:
-        """Selects active custom plugin instructions & triggers for <learned_skills> injection."""
+        max_items: int = 6,
+    ) -> List[Dict[str, Any]]:
+        """Ranks and selects active custom/learned/agency skills by semantic overlap, tags, and usage."""
         all_custom = self.load_all_custom_plugins()
         candidates: List[Dict[str, Any]] = []
-        q_tokens = set(re.findall(r"[a-zA-Z0-9_]{3,}", (query or "").lower()))
+        q_tokens = self._expand_semantic_tokens(query)
 
         for p in all_custom:
             if not p.get("enabled", True) or p.get("scan_blocked"):
@@ -258,15 +284,32 @@ class PluginBundleManager:
             body = str(p.get("skill_prompt") or p.get("description") or "").strip()
             if not body:
                 continue
-            # Always keep sanitized passive/policy-bounded instruction lines
             clean_body = ingest.defang_envelope_markers(body).replace("[[SRC:", "[ [SRC:")
-            hay = f"{p.get('name', '')} {p.get('category', '')} {clean_body}".lower()
-            overlap = sum(1 for tok in q_tokens if tok in hay) if q_tokens else 1
+            tags = [str(t).lower() for t in (p.get("tags") or []) if str(t).strip()]
+            hay = f"{p.get('id', '')} {p.get('name', '')} {p.get('category', '')} {' '.join(tags)} {clean_body}".lower()
+
+            if q_tokens:
+                tag_hits = sum(2 for tok in q_tokens if any(tok == t or tok in t for t in tags))
+                text_hits = sum(1 for tok in q_tokens if len(tok) >= 3 and tok in hay)
+                overlap = tag_hits + text_hits
+            else:
+                overlap = 1
+
+            is_learned = bool(p.get("auto_learned")) or str(p.get("id", "")).startswith("learned_")
+            usage_bonus = min(3, int(p.get("usage_count", 0) or 0) // 2)
+            # Include learned skills when they match OR if user preference skill has high confidence
+            if q_tokens and overlap == 0 and not p.get("pinned") and p.get("category") != "User Workflow Style":
+                continue
+
+            score = overlap + (3 if p.get("pinned") else 0) + (2 if is_learned else 0) + usage_bonus
             candidates.append({
-                "score": overlap + (2 if p.get("pinned") else 0),
+                "id": str(p.get("id", "")),
+                "score": score,
                 "name": str(p.get("name", p.get("id", "plugin"))),
                 "category": str(p.get("category", "Extension")),
-                "body": clean_body[:600],
+                "auto_learned": is_learned,
+                "usage_count": int(p.get("usage_count", 0) or 0),
+                "body": clean_body[:700],
             })
 
         if base_catalog:
@@ -277,13 +320,26 @@ class PluginBundleManager:
             ]
             if active_builtin_names:
                 candidates.insert(0, {
+                    "id": "_core_capabilities",
                     "score": 999,
                     "name": "Active Core Capabilities",
                     "category": "Core",
+                    "auto_learned": False,
+                    "usage_count": 0,
                     "body": "Enabled built-in capabilities: " + ", ".join(active_builtin_names[:8]),
                 })
 
         candidates.sort(key=lambda c: -int(c["score"]))
+        return candidates[:max_items]
+
+    def format_active_skills_context(
+        self,
+        query: str = "",
+        base_catalog: Optional[Sequence[Dict[str, Any]]] = None,
+        max_chars: int = 2400,
+    ) -> str:
+        """Selects active custom/learned plugin instructions & triggers for <learned_skills> injection."""
+        candidates = self.select_active_skills(query=query, base_catalog=base_catalog, max_items=8)
         lines: List[str] = []
         used = 0
         for c in candidates:

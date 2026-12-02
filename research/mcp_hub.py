@@ -19,10 +19,10 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-try:
+if __package__ == "research":
     from research import credential_store, ingest, mcp_client, net_guard
     from research.capabilities import PermissionDenied, Risk, ToolRequest
-except ModuleNotFoundError:
+else:
     import credential_store
     import ingest
     import mcp_client

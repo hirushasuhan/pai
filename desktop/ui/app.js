@@ -225,9 +225,13 @@ const btnResetSettings = document.getElementById("btn-reset-settings");
 const settingFontFamily = document.getElementById("setting-font-family");
 const settingFontSize = document.getElementById("setting-font-size");
 
-// Slash Commands DOM
+// Slash Commands & @Agent Mentions DOM
 const slashCommandsPopup = document.getElementById("slash-commands-popup");
 const slashCommandsList = document.getElementById("slash-commands-list");
+const mentionAgentsPopup = document.getElementById("mention-agents-popup");
+const mentionAgentsList = document.getElementById("mention-agents-list");
+const mentionDivisionPills = document.getElementById("mention-division-pills");
+const mentionPopupTitle = document.getElementById("mention-popup-title");
 
 // MCP & Plugins DOM
 const formAddMcp = document.getElementById("form-add-mcp");
@@ -782,9 +786,9 @@ function updateChatPlaceholderForActiveModel() {
   } else {
     if (imgBanner) imgBanner.classList.add("hidden");
     if (m.includes("llava") || m.includes("moondream") || m.includes("vision")) {
-      chatInput.placeholder = "Ask a question, or attach an image for visual inspection...";
+      chatInput.placeholder = "Ask a question, type @ for specialist agents, or attach an image...";
     } else {
-      chatInput.placeholder = "Ask anything, or type / for commands (/mail, /team, /image, /help)...";
+      chatInput.placeholder = "Ask anything, type @ for 280+ specialist agents, or / for commands (/mail, /team, /image)...";
     }
   }
 }
@@ -996,6 +1000,247 @@ function setupSlashCommands() {
   document.addEventListener("click", (e) => {
     if (!slashCommandsPopup.contains(e.target) && e.target !== chatInput) {
       slashCommandsPopup.classList.add("hidden");
+    }
+  });
+}
+
+// 2b. @Agent Mentions Autocomplete & Agency Directory (283 Specialist Roles)
+let agencyCatalog = [];
+let agencyDivisions = [];
+let agencyCatalogLoaded = false;
+let activeMentionIndex = 0;
+let activeMentionDivision = "all";
+let currentMentionRange = null; // { start, end, query }
+
+async function loadAgencyCatalog(forceRefresh = false) {
+  if (agencyCatalogLoaded && !forceRefresh && agencyCatalog.length > 0) return agencyCatalog;
+  try {
+    const res = await fetch(`${API_BASE}/api/agents/catalog?limit=350`);
+    const data = await res.json();
+    if (data && data.success && Array.isArray(data.agents)) {
+      agencyCatalog = data.agents;
+      agencyDivisions = Array.isArray(data.divisions) ? data.divisions : [];
+      agencyCatalogLoaded = true;
+      renderAgencyDivisionOptions();
+      renderAgencyDirectory();
+    }
+  } catch (err) {
+    console.warn("Agency catalog load skipped/failed:", err);
+  }
+  return agencyCatalog;
+}
+
+function getFilteredAgencyAgents(query = "", division = "all", limit = 45) {
+  const q = String(query || "").trim().replace(/^@/, "").toLowerCase();
+  const divFilter = String(division || "all").toLowerCase();
+  const scored = [];
+  for (const ag of agencyCatalog) {
+    const agDiv = String(ag.division || "").toLowerCase();
+    if (divFilter !== "all" && agDiv !== divFilter) continue;
+    const aid = String(ag.id || "").toLowerCase();
+    const shortA = String(ag.short_alias || aid).toLowerCase();
+    const name = String(ag.name || "").toLowerCase();
+    const desc = String(ag.description || "").toLowerCase();
+    const tags = Array.isArray(ag.tags) ? ag.tags.join(" ").toLowerCase() : "";
+    if (!q) {
+      scored.push([agDiv === "engineering" ? 1 : agDiv === "design" ? 2 : agDiv === "security" ? 3 : agDiv === "testing" ? 4 : 10, shortA, ag]);
+      continue;
+    }
+    let score = 0;
+    if (shortA === q || aid === q) score = 100;
+    else if (shortA.startsWith(q) || aid.startsWith(q)) score = 85;
+    else if (shortA.includes(q) || aid.includes(q)) score = 65;
+    else if (name.includes(q)) score = 55;
+    else if (tags.includes(q) || agDiv.includes(q)) score = 35;
+    else if (desc.includes(q)) score = 20;
+    if (score > 0) scored.push([-score, shortA, ag]);
+  }
+  scored.sort((a, b) => (a[0] !== b[0] ? a[0] - b[0] : a[1].localeCompare(b[1])));
+  return scored.slice(0, limit).map((item) => item[2]);
+}
+
+function setupMentionAutocomplete() {
+  if (!mentionAgentsPopup || !mentionAgentsList || !chatInput) return;
+
+  function detectMentionAtCursor() {
+    const pos = typeof chatInput.selectionStart === "number" ? chatInput.selectionStart : chatInput.value.length;
+    const before = chatInput.value.slice(0, pos);
+    const m = before.match(/(?:^|[\s(\["'])@([a-zA-Z0-9_-]*)$/);
+    if (!m) return null;
+    const atPos = pos - m[1].length - 1;
+    return { start: atPos, end: pos, query: m[1] || "" };
+  }
+
+  function renderDivisionChips() {
+    if (!mentionDivisionPills) return;
+    const topDivs = [
+      { id: "all", label: `All (${agencyCatalog.length})` },
+      { id: "engineering", label: "Engineering" },
+      { id: "design", label: "Design" },
+      { id: "security", label: "Security" },
+      { id: "testing", label: "Testing" },
+      { id: "product", label: "Product" },
+      { id: "project-management", label: "PM" },
+      { id: "marketing", label: "Marketing" },
+      { id: "game-development", label: "Game" },
+      { id: "specialized", label: "Specialized" },
+    ];
+    mentionDivisionPills.innerHTML = "";
+    topDivs.forEach((d) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `mention-div-chip ${activeMentionDivision === d.id ? "active" : ""}`;
+      btn.textContent = d.label;
+      btn.addEventListener("mousedown", (ev) => {
+        ev.preventDefault();
+        activeMentionDivision = d.id;
+        activeMentionIndex = 0;
+        renderDivisionChips();
+        renderMentionList(currentMentionRange ? currentMentionRange.query : "");
+      });
+      mentionDivisionPills.appendChild(btn);
+    });
+  }
+
+  function updateActiveMentionItem() {
+    const items = mentionAgentsList.querySelectorAll(".slash-item:not(.empty)");
+    items.forEach((item, idx) => {
+      if (idx === activeMentionIndex) {
+        item.classList.add("active");
+        item.scrollIntoView({ block: "nearest" });
+      } else {
+        item.classList.remove("active");
+      }
+    });
+  }
+
+  function insertMentionHandle(handle) {
+    const val = chatInput.value;
+    const range = currentMentionRange || { start: val.length, end: val.length };
+    const before = val.slice(0, range.start);
+    const after = val.slice(range.end);
+    const inserted = `@${handle} `;
+    chatInput.value = before + inserted + after;
+    const nextCursor = (before + inserted).length;
+    mentionAgentsPopup.classList.add("hidden");
+    currentMentionRange = null;
+    chatInput.focus();
+    chatInput.setSelectionRange(nextCursor, nextCursor);
+    chatInput.style.height = "auto";
+    chatInput.style.height = `${Math.max(Math.min(chatInput.scrollHeight, 150), 42)}px`;
+  }
+
+  function renderMentionList(queryText = "") {
+    if (!agencyCatalogLoaded) {
+      mentionAgentsList.innerHTML = `<div class="slash-item empty">Loading Agency Specialist catalog...</div>`;
+      loadAgencyCatalog().then(() => {
+        if (!mentionAgentsPopup.classList.contains("hidden")) {
+          renderDivisionChips();
+          renderMentionList(queryText);
+        }
+      });
+      return;
+    }
+
+    const filtered = getFilteredAgencyAgents(queryText, activeMentionDivision, 40);
+    if (mentionPopupTitle) {
+      mentionPopupTitle.textContent = `Specialist Agency Agents (${filtered.length} matching / ${agencyCatalog.length} total)`;
+    }
+
+    mentionAgentsList.innerHTML = "";
+    if (filtered.length === 0) {
+      mentionAgentsList.innerHTML = `<div class="slash-item empty">No matching @agent found</div>`;
+      return;
+    }
+
+    activeMentionIndex = Math.min(activeMentionIndex, filtered.length - 1);
+    if (activeMentionIndex < 0) activeMentionIndex = 0;
+
+    filtered.forEach((ag, idx) => {
+      const handle = ag.short_alias || ag.id;
+      const el = document.createElement("div");
+      el.className = `slash-item ${idx === activeMentionIndex ? "active" : ""}`;
+      el.dataset.handle = handle;
+      el.innerHTML = `
+        <div class="slash-item-left" style="min-width: 0; flex: 1;">
+          <span class="slash-cmd-pill font-mono-target">@${escapeHtml(handle)}</span>
+          <span class="slash-cmd-desc" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+            <strong>${escapeHtml(ag.name)}</strong> &mdash; ${escapeHtml(ag.description || "")}
+          </span>
+        </div>
+        <div class="mention-agent-badges">
+          <span class="mention-role-slot">${escapeHtml(ag.nexus_role || "specialist")}</span>
+          <span class="slash-cmd-cat">${escapeHtml(ag.division || "general")}</span>
+        </div>
+      `;
+      el.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        insertMentionHandle(handle);
+      });
+      el.addEventListener("mouseenter", () => {
+        activeMentionIndex = idx;
+        updateActiveMentionItem();
+      });
+      mentionAgentsList.appendChild(el);
+    });
+  }
+
+  function refreshMentionPopup() {
+    const det = detectMentionAtCursor();
+    if (det) {
+      currentMentionRange = det;
+      activeMentionIndex = 0;
+      if (slashCommandsPopup) slashCommandsPopup.classList.add("hidden");
+      renderDivisionChips();
+      renderMentionList(det.query);
+      mentionAgentsPopup.classList.remove("hidden");
+    } else {
+      currentMentionRange = null;
+      mentionAgentsPopup.classList.add("hidden");
+    }
+  }
+
+  chatInput.addEventListener("input", refreshMentionPopup);
+  chatInput.addEventListener("click", refreshMentionPopup);
+  chatInput.addEventListener("keydown", (e) => {
+    if (mentionAgentsPopup.classList.contains("hidden")) return;
+    const items = mentionAgentsList.querySelectorAll(".slash-item:not(.empty)");
+    if (!items.length) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        mentionAgentsPopup.classList.add("hidden");
+      }
+      return;
+    }
+
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      activeMentionIndex = (activeMentionIndex + 1) % items.length;
+      updateActiveMentionItem();
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      activeMentionIndex = (activeMentionIndex - 1 + items.length) % items.length;
+      updateActiveMentionItem();
+    } else if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) {
+      const activeEl = mentionAgentsList.querySelector(".slash-item.active");
+      const h = activeEl ? activeEl.dataset.handle : "";
+      if (h) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        insertMentionHandle(h);
+      }
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      mentionAgentsPopup.classList.add("hidden");
+    }
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!mentionAgentsPopup.contains(e.target) && e.target !== chatInput) {
+      mentionAgentsPopup.classList.add("hidden");
     }
   });
 }
@@ -1466,6 +1711,8 @@ function renderChatHistorySidebar() {
 function setupChat() {
   initChatHistory();
   setupSlashCommands();
+  setupMentionAutocomplete();
+  loadAgencyCatalog();
   setupPcControlBar();
   updateChatPlaceholderForActiveModel();
   updateAttachmentCapabilities();
@@ -1719,6 +1966,9 @@ function setupChat() {
   });
 
   chatInput.addEventListener("keydown", (e) => {
+    const slashOpen = slashCommandsPopup && !slashCommandsPopup.classList.contains("hidden");
+    const mentionOpen = mentionAgentsPopup && !mentionAgentsPopup.classList.contains("hidden");
+    if (slashOpen || mentionOpen) return;
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       chatForm.dispatchEvent(new Event("submit"));
@@ -1858,11 +2108,25 @@ async function dispatchChatRequest(promptToSend, botMsgId, sentAttachments, user
   const isPcControl = !!(chkPcControlMode && chkPcControlMode.checked);
   const targetSessionId = activeSessionId;
 
+  // Build reliable history directly from active session (excluding the just-appended current userMsgRecord)
+  let effectiveHistory = Array.isArray(chatHistory) ? [...chatHistory] : [];
+  try {
+    const activeSesObj = chatSessions.find(s => s.id === targetSessionId);
+    if (activeSesObj && Array.isArray(activeSesObj.messages) && activeSesObj.messages.length > 0) {
+      const priorMsgs = activeSesObj.messages.filter(m => m !== userMsgRecord);
+      if (priorMsgs.length > effectiveHistory.length) {
+        effectiveHistory = priorMsgs
+          .filter(m => m && (m.role === "user" || m.role === "assistant") && (m.text || m.content))
+          .map(m => ({ role: m.role, content: m.text || m.content }));
+      }
+    }
+  } catch (_) {}
+
   try {
     const payload = {
       prompt: promptToSend,
       model: activeModel,
-      history: chatHistory,
+      history: effectiveHistory,
       session_id: targetSessionId,
       project_path: activeProjectPath,
       is_team_mode: isTeam || trimmedLower.startsWith("/swarm"),
@@ -1928,6 +2192,8 @@ async function dispatchChatRequest(promptToSend, botMsgId, sentAttachments, user
       } else {
         updateAssistantMessage(botMsgId, data.response, data.factcheck, data.grounding, promptToSend, data.thinking, {
           auto_saved_memory: data.auto_saved_memory,
+          applied_skills: data.applied_skills,
+          learned_skill: data.learned_skill,
           council_result: data.council_result,
           pending_confirmation: data.pending_confirmation,
           pending_mcp_confirmation: data.pending_mcp_confirmation,
@@ -2066,6 +2332,11 @@ function pollChatJobUntilComplete(taskId) {
           saveTurnToSessionById(jobInfo.targetSessionId, jobInfo.userMsgRecord, assistantMsgRecord);
 
           if (activeSessionId === jobInfo.targetSessionId) {
+            chatHistory.push({ role: "user", content: jobInfo.promptToSend });
+            chatHistory.push({
+              role: "assistant",
+              content: result.response || (result.is_image ? `[Generated Image: ${result.prompt}]` : `[Action Completed]`),
+            });
             const botMsgEl = document.getElementById(jobInfo.botMsgId);
             if (!botMsgEl) {
               const curSes = chatSessions.find(s => s.id === activeSessionId);
@@ -2088,6 +2359,9 @@ function pollChatJobUntilComplete(taskId) {
                   result.thinking,
                   {
                     auto_saved_memory: result.auto_saved_memory,
+                    applied_skills: result.applied_skills,
+                    summoned_agents: result.summoned_agents,
+                    learned_skill: result.learned_skill,
                     council_result: result.council_result,
                     pending_confirmation: result.pending_confirmation,
                     pending_mcp_confirmation: result.pending_mcp_confirmation,
@@ -2453,6 +2727,34 @@ function updateAssistantMessage(id, text, factcheck, grounding, userPrompt = "",
     ` + html;
   }
 
+  if (extra && extra.learned_skill) {
+    const ls = extra.learned_skill;
+    const verb = ls.evolved ? "Skill Evolved" : "Skill Learned";
+    html = `
+      <div class="learned-skill-pill mb-2">
+        <span>${verb}: <strong>${escapeHtml(ls.name || ls.skill_id)}</strong> (Use #${Number(ls.usage_count || 1)})</span>
+      </div>
+    ` + html;
+  }
+
+  if (extra && Array.isArray(extra.summoned_agents) && extra.summoned_agents.length > 0) {
+    const agentPills = extra.summoned_agents.map(a => `@${escapeHtml(a.short_alias || a.id)} (${escapeHtml(a.name)})`).join(" + ");
+    html = `
+      <div class="learned-skill-pill mb-2">
+        <span>Active Agency Role(s): <strong>${agentPills}</strong></span>
+      </div>
+    ` + html;
+  }
+
+  if (extra && Array.isArray(extra.applied_skills) && extra.applied_skills.length > 0) {
+    const names = extra.applied_skills.slice(0, 4).map(s => escapeHtml(s.name || s.id)).join(", ");
+    html = `
+      <div class="applied-skills-bar mb-2">
+        <span>Applied Skills: <strong>${names}</strong></span>
+      </div>
+    ` + html;
+  }
+
   if (extra && extra.council_result) {
     const cr = extra.council_result;
     const modelsStr = (cr.models || []).join(" + ");
@@ -2619,6 +2921,10 @@ function updateAssistantMessage(id, text, factcheck, grounding, userPrompt = "",
           <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
           <span>Regenerate</span>
         </button>
+        <button type="button" class="btn-msg-action btn-save-chat-skill" title="Distill this workflow into a reusable Skill">
+          <svg class="btn-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+          <span>Save Skill</span>
+        </button>
       ` : ""}
     </div>
   `;
@@ -2728,6 +3034,37 @@ function updateAssistantMessage(id, text, factcheck, grounding, userPrompt = "",
     btnRegen.addEventListener("click", () => regeneratePrompt(promptForRetry));
   }
 
+  const btnSaveSkill = body.querySelector(".btn-save-chat-skill");
+  if (btnSaveSkill && promptForRetry) {
+    btnSaveSkill.addEventListener("click", async () => {
+      btnSaveSkill.disabled = true;
+      try {
+        const res = await fetch(`${API_BASE}/api/skills/learn_from_chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            prompt: promptForRetry,
+            response: text,
+            session_id: activeSessionId || "",
+            project_path: activeProjectPath || "",
+          }),
+        });
+        const d = await res.json();
+        if (d.success && d.learned_skill) {
+          showToast(`Saved skill "${d.learned_skill.name}" (Use #${d.learned_skill.usage_count})`, "success", "Skill Learned");
+          const labelSpan = btnSaveSkill.querySelector("span");
+          if (labelSpan) labelSpan.textContent = "Skill Saved";
+        } else {
+          showToast(d.error || "Could not distill skill from turn", "warning");
+          btnSaveSkill.disabled = false;
+        }
+      } catch (err) {
+        showToast(`Save skill failed: ${err.message}`, "error");
+        btnSaveSkill.disabled = false;
+      }
+    });
+  }
+
   messagesList.scrollTop = messagesList.scrollHeight;
 }
 
@@ -2777,6 +3114,37 @@ function updateAssistantTeamMessage(id, data, userPrompt = "") {
   const btnRegen = body.querySelector(".btn-regenerate-msg");
   if (btnRegen) {
     btnRegen.addEventListener("click", () => regeneratePrompt(promptForRetry));
+  }
+
+  const btnSaveSkill = body.querySelector(".btn-save-chat-skill");
+  if (btnSaveSkill && promptForRetry) {
+    btnSaveSkill.addEventListener("click", async () => {
+      btnSaveSkill.disabled = true;
+      try {
+        const res = await fetch(`${API_BASE}/api/skills/learn_from_chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            prompt: promptForRetry,
+            response: text,
+            session_id: activeSessionId || "",
+            project_path: activeProjectPath || "",
+          }),
+        });
+        const d = await res.json();
+        if (d.success && d.learned_skill) {
+          showToast(`Saved skill "${d.learned_skill.name}" (Use #${d.learned_skill.usage_count})`, "success", "Skill Learned");
+          const labelSpan = btnSaveSkill.querySelector("span");
+          if (labelSpan) labelSpan.textContent = "Skill Saved";
+        } else {
+          showToast(d.error || "Could not distill skill from turn", "warning");
+          btnSaveSkill.disabled = false;
+        }
+      } catch (err) {
+        showToast(`Save skill failed: ${err.message}`, "error");
+        btnSaveSkill.disabled = false;
+      }
+    });
   }
 
   messagesList.scrollTop = messagesList.scrollHeight;
@@ -3674,12 +4042,15 @@ function setupTeam() {
     `;
 
     try {
+      const rbSelect = document.getElementById("team-runbook-select");
+      const runbook = rbSelect ? rbSelect.value : "auto";
       const res = await fetch(`${API_BASE}/api/team/run`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           task,
           project_dir: activeProjectPath,
+          runbook,
         }),
       });
 
@@ -3980,6 +4351,24 @@ const PLUGIN_PRESETS = {
     category: "Security & Guardrails",
     desc: "Scans code for OWASP Top 10 vulnerabilities, leaked API secrets, and unsafe injection patterns.",
     skill_prompt: "Check trust boundaries, input sanitization, SSRF guards, and least-privilege grants first."
+  },
+  frontend_dev: {
+    name: "Agency: Frontend Developer",
+    category: "Agency Engineering",
+    desc: "Accessibility-first WCAG AA UI, responsive CSS Grid/Flexbox, and zero dead UI controls.",
+    skill_prompt: "Build responsive semantic HTML/CSS/JS with WCAG AA contrast, keyboard navigation, clean error states, and zero placeholder controls."
+  },
+  ux_architect: {
+    name: "Agency: UX Architect",
+    category: "Agency Design",
+    desc: "CSS design tokens, spacing scales, typography hierarchy, and light/dark theme parity.",
+    skill_prompt: "Define CSS custom property tokens, responsive breakpoints, and light/dark parity before feature implementation."
+  },
+  reality_checker: {
+    name: "Agency: Reality Checker & Evidence QA",
+    category: "Agency QA",
+    desc: "Evidence-obsessed quality gatekeeper rejecting stubbed code and requiring concrete verification proof.",
+    skill_prompt: "Default to NEEDS WORK until syntax, edge cases, interactive event wiring, and requirements are verified end-to-end."
   }
 };
 
@@ -4082,6 +4471,104 @@ async function loadSkills() {
   } catch (err) {
     console.error("Failed to load skills:", err);
   }
+  loadAgencyCatalog();
+}
+
+function renderAgencyDivisionOptions() {
+  const divSelect = document.getElementById("agency-division-filter");
+  const countBadge = document.getElementById("agency-count-badge");
+  if (countBadge) {
+    countBadge.textContent = `${agencyCatalog.length} Specialist Roles`;
+  }
+  if (!divSelect) return;
+  const currentVal = divSelect.value || "all";
+  divSelect.innerHTML = `<option value="all">All Divisions (${agencyCatalog.length})</option>`;
+  agencyDivisions.forEach((d) => {
+    const opt = document.createElement("option");
+    opt.value = d.division;
+    opt.textContent = `${d.division.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())} (${d.count})`;
+    divSelect.appendChild(opt);
+  });
+  divSelect.value = currentVal;
+  if (!divSelect._wired) {
+    divSelect._wired = true;
+    divSelect.addEventListener("change", () => renderAgencyDirectory());
+  }
+  const searchEl = document.getElementById("agency-search-input");
+  if (searchEl && !searchEl._wired) {
+    searchEl._wired = true;
+    searchEl.addEventListener("input", () => renderAgencyDirectory());
+  }
+}
+
+function renderAgencyDirectory() {
+  const grid = document.getElementById("agency-catalog-grid");
+  if (!grid) return;
+  const searchEl = document.getElementById("agency-search-input");
+  const divEl = document.getElementById("agency-division-filter");
+  const q = searchEl ? searchEl.value : "";
+  const div = divEl ? divEl.value : "all";
+  const matches = getFilteredAgencyAgents(q, div, 90);
+  grid.innerHTML = "";
+  if (matches.length === 0) {
+    grid.innerHTML = `<div class="text-muted p-3">No matching specialist agents found.</div>`;
+    return;
+  }
+  matches.forEach((ag) => {
+    const handle = ag.short_alias || ag.id;
+    const card = document.createElement("div");
+    card.className = "skill-card agency-role-card";
+    card.innerHTML = `
+      <div class="skill-header">
+        <div class="skill-identity">
+          <div class="skill-title-group">
+            <span class="skill-name">${escapeHtml(ag.name)}</span>
+            <span class="skill-cat font-mono-target">@${escapeHtml(handle)} &bull; ${escapeHtml(ag.division || "")}</span>
+          </div>
+        </div>
+        <span class="skill-usage-badge agency">${escapeHtml(ag.nexus_role || "specialist")}</span>
+      </div>
+      <div class="skill-desc">${escapeHtml(ag.description || "")}</div>
+      <div class="agency-role-actions">
+        <button type="button" class="btn btn-primary btn-sm btn-use-agency-chat">@ Use in Chat</button>
+        <button type="button" class="btn btn-secondary btn-sm btn-activate-agency-skill">Activate as Skill</button>
+      </div>
+    `;
+    card.querySelector(".btn-use-agency-chat").addEventListener("click", () => {
+      switchTab("chat");
+      if (chatInput) {
+        const existing = chatInput.value.trim();
+        chatInput.value = existing ? `${existing} @${handle} ` : `@${handle} `;
+        chatInput.focus();
+        chatInput.setSelectionRange(chatInput.value.length, chatInput.value.length);
+      }
+      showToast(`Inserted @${handle} into Chat. Add your prompt or mention additional agents.`, "info");
+    });
+    card.querySelector(".btn-activate-agency-skill").addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      try {
+        const res = await fetch(`${API_BASE}/api/agents/activate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: ag.id, enabled: true }),
+        });
+        const d = await res.json();
+        if (d.success) {
+          showToast(d.message || `Activated @${handle}`, "success", "Agency Skill Saved");
+          btn.textContent = "Activated";
+          loadSkills();
+        } else {
+          showToast(d.error || "Failed to activate agent", "error");
+          btn.disabled = false;
+        }
+      } catch (err) {
+        showToast(`Failed to activate: ${err.message}`, "error");
+        btn.disabled = false;
+      }
+    });
+    grid.appendChild(card);
+  });
 }
 
 async function loadMcpServers() {
@@ -4377,7 +4864,7 @@ function renderSkillsList(skills) {
     card.className = `skill-card ${skill.enabled ? "active" : ""}`;
 
     const iconSvg = SVG_ICONS[skill.icon] || SVG_ICONS.zap || SVG_ICONS.shield;
-    const isCustom = !["internet", "factcheck", "file_doctor", "git_ops"].includes(skill.id);
+    const isCustom = !["internet", "factcheck", "ai_team", "project_workspace", "image_gen", "antigravity", "router"].includes(skill.id);
     const deleteBtnHtml = isCustom ? `
       <button type="button" class="btn btn-secondary btn-icon-only btn-sm btn-delete-plugin" data-id="${escapeHtml(skill.id)}" title="Delete plugin">
         <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
@@ -4387,6 +4874,11 @@ function renderSkillsList(skills) {
     const trustScore = typeof skill.trust_score === "number" ? skill.trust_score : 100;
     const trustBadge = skill.trust_badge || "CORE";
     const trustClass = trustBadge === "BLOCKED" ? "lockdown" : (trustBadge === "REVIEW" ? "vault" : "live");
+    const isAutoLearned = !!(skill.auto_learned || String(skill.id || "").startsWith("learned_"));
+    const usageCount = typeof skill.usage_count === "number" ? skill.usage_count : 0;
+    const learnedTagHtml = isAutoLearned
+      ? `<span class="skill-usage-badge">LEARNED${usageCount > 0 ? ` • ${usageCount}x` : ""}</span>`
+      : (String(skill.id || "").startsWith("agency_") ? `<span class="skill-usage-badge agency">AGENCY</span>` : "");
     card.innerHTML = `
       <div class="skill-header">
         <div class="skill-identity">
@@ -4407,6 +4899,7 @@ function renderSkillsList(skills) {
       <div class="skill-desc">${escapeHtml(skill.description)}</div>
       <div class="skill-footer">
         <span class="skill-status-tag ${skill.enabled ? "enabled" : "disabled"}">${skill.enabled ? "ACTIVE" : "INACTIVE"}</span>
+        ${learnedTagHtml}
         <span class="mcp-policy-pill ${trustClass}">${escapeHtml(trustBadge)} ${trustScore}/100</span>
       </div>
     `;
@@ -8779,6 +9272,7 @@ function setupDesktopContextMenu() {
     const checklistRaw = document.getElementById("cowork-modal-checklist")?.value || "";
     const checklist = checklistRaw.split("\n").map(s => s.trim()).filter(Boolean);
     const execMode = document.querySelector('input[name="cowork-exec-mode"]:checked')?.value || "team";
+    const runbook = document.getElementById("cowork-modal-runbook")?.value || "auto";
 
     if (!title || !goal) {
       showToast("Please provide both a title and objective goal.", "info", "Validation");
@@ -8786,14 +9280,17 @@ function setupDesktopContextMenu() {
     }
 
     try {
-      const res = await fetch("http://127.0.0.1:8765/api/cowork/tasks/create", {
+      const res = await fetch(`${API_BASE}/api/cowork/tasks/create`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title,
           goal,
           folder,
-          checklist: checklist.length > 0 ? checklist : ["Decompose requirements", "Execute modifications", "Verify test results"]
+          mode: execMode,
+          runbook,
+          auto_run: execMode !== "team",
+          checklist: checklist.length > 0 ? checklist : []
         })
       });
       const data = await res.json();
@@ -8826,7 +9323,8 @@ function setupDesktopContextMenu() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               task: `${title}: ${goal}`,
-              project_dir: targetDir
+              project_dir: targetDir,
+              runbook,
             })
           })
           .then(r => r.json())

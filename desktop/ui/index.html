@@ -358,6 +358,16 @@
                 <div id="slash-commands-list" class="slash-popup-list"></div>
               </div>
 
+              <!-- Floating @Agent Mentions Popup -->
+              <div id="mention-agents-popup" class="slash-commands-popup mention-agents-popup hidden">
+                <div class="slash-popup-header">
+                  <span class="slash-popup-title" id="mention-popup-title">Specialist Agency Agents (@mention)</span>
+                  <span class="slash-popup-hint">Tab / Enter to insert &bull; Esc to dismiss</span>
+                </div>
+                <div id="mention-division-pills" class="mention-division-pills"></div>
+                <div id="mention-agents-list" class="slash-popup-list"></div>
+              </div>
+
               <!-- Attachments Tray for docs, txt, pdf, excel, md -->
               <div id="chat-attachments-tray" class="chat-attachments-tray hidden"></div>
 
@@ -375,7 +385,7 @@
                 <textarea
                   id="chat-input"
                   class="chat-textarea"
-                  placeholder="Ask anything, or type / for commands (/mail, /team, /image, /help)..."
+                  placeholder="Ask anything, type @ for 280+ specialist agents, or / for commands (/mail, /team, /image, /help)..."
                   rows="1"
                 ></textarea>
                 <button type="submit" id="btn-send" class="btn-send" title="Send message">
@@ -613,6 +623,9 @@
               <button type="button" class="preset-pill-btn btn-plugin-preset" data-preset="fastapi">FastAPI Backend</button>
               <button type="button" class="preset-pill-btn btn-plugin-preset" data-preset="qa">QA Test Suite</button>
               <button type="button" class="preset-pill-btn btn-plugin-preset" data-preset="security">Security Auditor</button>
+              <button type="button" class="preset-pill-btn btn-plugin-preset" data-preset="frontend_dev">Agency Frontend</button>
+              <button type="button" class="preset-pill-btn btn-plugin-preset" data-preset="ux_architect">Agency UX Architect</button>
+              <button type="button" class="preset-pill-btn btn-plugin-preset" data-preset="reality_checker">Agency Reality Checker</button>
             </div>
 
             <!-- Add Custom Plugin Form -->
@@ -643,6 +656,31 @@
 
             <div class="skills-grid" id="skills-catalog-grid">
               <div class="loading-spinner">Loading skills...</div>
+            </div>
+          </div>
+
+          <!-- Section 3: Agency-Agents Role Directory (280+ @mention Specialists) -->
+          <div class="glass-card mb-4">
+            <div class="flex-between mb-3">
+              <div>
+                <h3 class="card-title flex-center-gap mb-1">
+                  <svg class="title-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                  <span>Agency-Agents Role Directory (@mention Specialists)</span>
+                </h3>
+                <p class="text-muted text-sm mb-0">Type <code>@agent-name</code> directly in Chat, AI Team, or Cowork to summon any role's full workflow and quality standards, or activate them as permanent SKILL.md bundles below.</p>
+              </div>
+              <span class="mcp-policy-pill live" id="agency-count-badge">Loading roles...</span>
+            </div>
+
+            <div class="agency-browser-controls mb-3">
+              <input type="text" id="agency-search-input" class="form-input" placeholder="Search 280+ roles (e.g. frontend, security, reality-checker, devops, finance, unity)..." />
+              <select id="agency-division-filter" class="select-field" style="max-width: 240px;">
+                <option value="all">All Divisions</option>
+              </select>
+            </div>
+
+            <div class="skills-grid agency-catalog-grid" id="agency-catalog-grid">
+              <div class="loading-spinner">Loading Agency-Agents directory...</div>
             </div>
           </div>
         </section>
@@ -1311,6 +1349,19 @@
                   <label for="team-task-input" class="form-label">Software Goal / Sprint Objective</label>
                   <input type="text" id="team-task-input" class="input-text" placeholder="e.g. Build an interactive HTML5 Retro Space Shooter game with canvas graphics and particle effects" required />
                 </div>
+                <div class="form-group mb-3">
+                  <label for="team-runbook-select" class="form-label">NEXUS Agency Workflow Runbook</label>
+                  <select id="team-runbook-select" class="select-field">
+                    <option value="auto">Auto-Detect Best NEXUS Runbook</option>
+                    <option value="startup_mvp">NEXUS-Sprint: Startup MVP Build (UX + Rapid Dev + Reality Checker)</option>
+                    <option value="frontend_ui_craft">NEXUS-Micro: Frontend &amp; Web App Craft (UX + UI + Evidence QA)</option>
+                    <option value="backend_architecture">NEXUS-Sprint: Backend &amp; API Architecture (Schema + Security Audit)</option>
+                    <option value="security_hardening">NEXUS-Micro: AI-Code Security Audit &amp; Hardening (CWE Review)</option>
+                    <option value="bug_fix_micro">NEXUS-Micro: Bug Triage &amp; Minimal Root-Cause Fix</option>
+                    <option value="game_simulation">NEXUS-Sprint: Interactive 2D/3D Game &amp; Canvas Simulation</option>
+                    <option value="research_strategy">NEXUS-Micro: Deep Research &amp; Architecture Brief</option>
+                  </select>
+                </div>
                 <div class="flex-between">
                   <span class="text-muted text-sm" id="team-target-proj-note">Target: Active project directory</span>
                   <div class="flex-gap-2">
@@ -1838,8 +1889,8 @@
 
         <!-- Execution Engine Mode Selection -->
         <div class="form-group mb-3">
-          <label class="form-label mb-1" style="font-weight: 600;">Execution Engine</label>
-          <div class="cowork-mode-toggle-group">
+          <label class="form-label mb-1" style="font-weight: 600;">Execution Engine &amp; NEXUS Runbook</label>
+          <div class="cowork-mode-toggle-group mb-2">
             <label class="cowork-mode-card">
               <input type="radio" name="cowork-exec-mode" value="team" checked style="margin-top: 3px;" />
               <div>
@@ -1855,6 +1906,16 @@
               </div>
             </label>
           </div>
+          <select id="cowork-modal-runbook" class="select-field">
+            <option value="auto">Runbook: Auto-Detect NEXUS Pipeline</option>
+            <option value="startup_mvp">NEXUS-Sprint: Startup MVP Build</option>
+            <option value="frontend_ui_craft">NEXUS-Micro: Frontend &amp; Web App Craft</option>
+            <option value="backend_architecture">NEXUS-Sprint: Backend &amp; API Architecture</option>
+            <option value="security_hardening">NEXUS-Micro: Security Audit &amp; Hardening</option>
+            <option value="bug_fix_micro">NEXUS-Micro: Bug Triage &amp; Minimal Fix</option>
+            <option value="game_simulation">NEXUS-Sprint: 2D/3D Game &amp; Canvas</option>
+            <option value="research_strategy">NEXUS-Micro: Research &amp; Architecture Brief</option>
+          </select>
         </div>
 
         <div class="form-group mb-4">

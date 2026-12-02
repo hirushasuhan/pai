@@ -256,3 +256,42 @@ def detect_memory_intent(user_prompt: str) -> Optional[Tuple[str, str, str]]:
         return ("feedback", "rule", p)
 
     return None
+
+
+def detect_implicit_preferences(user_prompt: str) -> List[Tuple[str, str, str]]:
+    """Extracts durable user working-style, stack, language, and UI preferences from natural chats.
+
+    Returns a list of (mem_type, key, content) tuples suitable for AutoMemoryManager.save().
+    Rejects secret-bearing prompts fail-closed.
+    """
+    p = (user_prompt or "").strip()
+    if not p or scan_secret_content(p) is not None:
+        return []
+
+    low = p.lower()
+    prefs: List[Tuple[str, str, str]] = []
+
+    # 1. Explicit self-statements ("I prefer...", "I like...", "make it without...", "always use...")
+    m_pref = re.search(
+        r"\b(?:i\s+prefer|i\s+like|i\s+usually\s+use|from\s+now\s+on|please\s+always|make\s+sure\s+to\s+always)\s+([^.!?\n]{4,140})",
+        p,
+        re.IGNORECASE,
+    )
+    if m_pref:
+        stmt = m_pref.group(1).strip()
+        if scan_secret_content(stmt) is None:
+            prefs.append(("user", "working_preference", f"User prefers: {stmt}"))
+
+    # 2. Stack preferences (e.g., plain HTML/CSS/JS vs React/framework, Python/FastAPI, Rust)
+    if re.search(r"\b(vanilla|plain|pure|no\s+framework|without\s+(?:react|vue|framework|build\s+step))\b", low) and re.search(r"\b(html|css|js|javascript|web\s*app|website)\b", low):
+        prefs.append(("user", "web_stack_style", "User prefers lightweight vanilla HTML/CSS/JavaScript web apps without heavy framework boilerplate."))
+    if re.search(r"\b(dark\s+(?:mode|theme)|glassmorphism|modern\s+ui|minimalist)\b", low):
+        prefs.append(("feedback", "ui_aesthetic", "User appreciates modern, clean dark-mode/high-contrast responsive UI craftsmanship."))
+    if re.search(r"\b(no\s+emoji|without\s+emoji|emoji\s+(?:epa|ayin|remove)|don't\s+use\s+emoji)\b", low):
+        prefs.append(("feedback", "no_emojis", "Never use Unicode emojis in generated UI or outputs; use clean text or inline SVG icons."))
+
+    # 3. Bilingual language preference (Sinhala / Singlish vs English)
+    if re.search(r"\b(singlish|sinhala)\s+(walin|eken|explain|kiyanna|reply)\b", low) or re.search(r"(සිංහලෙන්\s+කියන්න|සිංහලෙන්\s+උත්තර)", p):
+        prefs.append(("user", "language_style", "User prefers explanations in natural Sinhala/Singlish alongside clear technical terms."))
+
+    return prefs

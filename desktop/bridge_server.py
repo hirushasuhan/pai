@@ -178,8 +178,9 @@ try:
         parse_thinking_response,
         evaluate_clarification_vs_assumption,
         quarantine_untrusted_input,
+        resolve_conversational_coreference,
     )
-    from research.auto_memory import AutoMemoryManager, detect_memory_intent
+    from research.auto_memory import AutoMemoryManager, detect_implicit_preferences, detect_memory_intent
     from research.stylometry import StylometryAnalyzer
     from research.cowork import ConnectedFoldersManager, CoworkOrchestrator, StuckDetectorWatchdog
     from research.council import ModelCouncilRunner
@@ -198,6 +199,20 @@ try:
     from research import ingest, mcp_client, net_guard
     from research.mcp_hub import MCPHubManager, MCPVaultManager
     from research.plugin_manager import PluginBundleManager, PluginScanner
+    from research.skill_learner import (
+        AGENCY_SPECIALIST_SKILLS,
+        NEXUS_RUNBOOKS,
+        SkillDistiller,
+        classify_nexus_runbook,
+    )
+    from research.agency_registry import (
+        activate_agent_as_skill,
+        get_agency_agent,
+        list_agency_divisions,
+        load_agency_catalog,
+        resolve_agent_mentions,
+        search_agency_agents,
+    )
     from research.context_engine import AgentToolLoop, ContextWindowAssembler
     from research.local_sidecars import (
         BONSAI_MODEL_CATALOG,
@@ -226,8 +241,9 @@ except ImportError:
         parse_thinking_response,
         evaluate_clarification_vs_assumption,
         quarantine_untrusted_input,
+        resolve_conversational_coreference,
     )
-    from auto_memory import AutoMemoryManager, detect_memory_intent
+    from auto_memory import AutoMemoryManager, detect_implicit_preferences, detect_memory_intent
     from stylometry import StylometryAnalyzer
     from cowork import ConnectedFoldersManager, CoworkOrchestrator, StuckDetectorWatchdog
     from council import ModelCouncilRunner
@@ -248,6 +264,20 @@ except ImportError:
     import net_guard
     from mcp_hub import MCPHubManager, MCPVaultManager
     from plugin_manager import PluginBundleManager, PluginScanner
+    from skill_learner import (
+        AGENCY_SPECIALIST_SKILLS,
+        NEXUS_RUNBOOKS,
+        SkillDistiller,
+        classify_nexus_runbook,
+    )
+    from agency_registry import (
+        activate_agent_as_skill,
+        get_agency_agent,
+        list_agency_divisions,
+        load_agency_catalog,
+        resolve_agent_mentions,
+        search_agency_agents,
+    )
     from context_engine import AgentToolLoop, ContextWindowAssembler
     from local_sidecars import (
         BONSAI_MODEL_CATALOG,
@@ -383,6 +413,12 @@ _council_runner = ModelCouncilRunner()
 _mcp_vault = MCPVaultManager()
 _mcp_hub = MCPHubManager(vault=_mcp_vault, offline_check_fn=is_internet_enabled)
 _plugin_mgr = PluginBundleManager()
+_skill_learner = SkillDistiller(plugin_mgr=_plugin_mgr)
+try:
+    if os.environ.get("PAI_SKIP_PRESET_SEED") != "1":
+        _skill_learner.ensure_agency_presets_seeded(enable_core=True)
+except Exception:
+    pass
 _sidecar_mgr = SidecarRuntimeManager()
 _chat_abort_event = threading.Event()
 
@@ -478,6 +514,28 @@ class ChatJobManager:
             sess_file.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
         except Exception as e:
             append_log(f"[SessionDisk] Error auto-saving session {session_id}: {e}")
+
+    def load_session_history(self, session_id: str, max_messages: int = 20) -> List[Dict[str, str]]:
+        """Hydrates prior conversation turns from disk when client history is empty/partial."""
+        if not session_id:
+            return []
+        try:
+            clean_sid = re.sub(r"[^a-zA-Z0-9_\-]", "_", session_id)
+            sess_file = self.sessions_dir / f"{clean_sid}.json"
+            if not sess_file.is_file():
+                return []
+            data = json.loads(sess_file.read_text(encoding="utf-8"))
+            msgs = data.get("messages") or []
+            out: List[Dict[str, str]] = []
+            for item in msgs[-max_messages:]:
+                if isinstance(item, dict):
+                    role = item.get("role") or ("user" if item.get("is_user") else "assistant")
+                    txt = (item.get("content") or item.get("text") or "").strip()
+                    if txt and role in ("user", "assistant"):
+                        out.append({"role": role, "content": txt})
+            return out
+        except Exception:
+            return []
 
 
 _chat_job_manager = ChatJobManager()
@@ -628,9 +686,19 @@ def _run_cowork_background_loop(task_id: str, mode: str = "team") -> None:
 
             graph_ctx = graph.retrieve_relevant_context(f"{task.goal} {step_name}", top_k=6, max_chars=3000)
             bb_ctx = blackboard.format_context(max_chars=2000)
+            learned_ctx_cw, applied_cw = _skill_learner.build_skills_context(
+                f"{task.title} {task.goal} {step_name}",
+                base_catalog=SKILLS_CATALOG,
+                max_chars=1200,
+            )
+            if applied_cw:
+                for sk in applied_cw:
+                    if sk["name"] not in task.skills_used:
+                        task.skills_used.append(sk["name"])
+            step_role = "reality_checker" if idx == total_steps - 1 else ("senior_developer" if mode == "team" else "architect")
             sys_prompt = format_role_cognitive_prompt(
-                role="senior_developer" if mode == "team" else "planner",
-                objective=f"Execute Cowork checklist step #{step_id}: {step_name}",
+                role=step_role,
+                objective=f"Execute Cowork NEXUS ({task.nexus_mode}/{task.runbook}) step #{step_id}: {step_name}",
                 graph_context=graph_ctx,
                 blackboard_context=bb_ctx,
                 constraints=[
@@ -638,6 +706,11 @@ def _run_cowork_background_loop(task_id: str, mode: str = "team") -> None:
                     "End with <verdict>CONFIRMED|REFUTED</verdict> and <confidence>0.XX</confidence>",
                 ],
             )
+            if learned_ctx_cw:
+                sys_prompt = f"{sys_prompt}\n\n<learned_skills>\n{learned_ctx_cw}\n</learned_skills>"
+            mention_cw = resolve_agent_mentions(f"{task.title}\n{task.goal}")
+            if mention_cw.persona_context:
+                sys_prompt = f"{sys_prompt}\n\n{mention_cw.persona_context}"
             step_prompt = (
                 f"Task Title: {task.title}\n"
                 f"Objective Goal: {task.goal}\n"
@@ -771,6 +844,15 @@ def _run_cowork_background_loop(task_id: str, mode: str = "team") -> None:
             pass
 
     _cowork_orchestrator.complete_task(task_id, summary=final_summary, deliverables=deliv)
+    try:
+        _skill_learner.learn_from_sprint(
+            task_prompt=f"{task.title}: {task.goal}",
+            code_updates={f"step_{i+1}.md": s for i, s in enumerate(step_outputs[:3])},
+            qa_verdict=final_summary,
+            workspace_dir=task.workspace_dir,
+        )
+    except Exception:
+        pass
     append_log(f"[CoworkDaemon] Task #{task_id} COMPLETED successfully.")
 
 # Active active model memory
@@ -3562,10 +3644,56 @@ class PAIBridgeHandler(BaseHTTPRequestHandler):
                 "vision_mode": v_mode,
                 "vision_model": v_model,
             })
-        # 10c. Plugins List
+        # 10c. Plugins & Learned Skills List
         elif path == "/api/plugins/list":
             plugins = load_plugins_list()
             self._send_json({"success": True, "plugins": plugins})
+        elif path == "/api/skills/learned":
+            self._send_json({
+                "success": True,
+                "skills": _skill_learner.list_learned_skills(),
+                "agency_presets": AGENCY_SPECIALIST_SKILLS,
+                "runbooks": list(NEXUS_RUNBOOKS.values()),
+            })
+        elif path == "/api/agents/catalog":
+            agent_id = query_params.get("id", [""])[0].strip()
+            if agent_id:
+                ag = get_agency_agent(agent_id)
+                if ag is None:
+                    self._send_json({"success": False, "error": f"Unknown agency agent: {agent_id}"}, status=404)
+                else:
+                    self._send_json({"success": True, "agent": ag})
+            else:
+                q_str = query_params.get("q", [""])[0]
+                div_str = query_params.get("division", [""])[0]
+                try:
+                    lim = int(query_params.get("limit", ["350"])[0] or "350")
+                except ValueError:
+                    lim = 350
+                full_list = load_agency_catalog()
+                matched_list = search_agency_agents(query=q_str, division=div_str, limit=lim)
+                compact = [
+                    {
+                        "id": a.get("id"),
+                        "short_alias": a.get("short_alias") or a.get("id"),
+                        "name": a.get("name"),
+                        "division": a.get("division"),
+                        "category": a.get("category"),
+                        "description": a.get("description"),
+                        "vibe": a.get("vibe"),
+                        "nexus_role": a.get("nexus_role"),
+                        "tags": a.get("tags", []),
+                    }
+                    for a in matched_list
+                ]
+                self._send_json({
+                    "success": True,
+                    "total": len(full_list),
+                    "divisions": list_agency_divisions(),
+                    "agents": compact,
+                })
+        elif path == "/api/cowork/runbooks":
+            self._send_json({"success": True, "runbooks": list(NEXUS_RUNBOOKS.values())})
         # 11. Doctor / Hardware telemetry
         elif path in ("/api/doctor", "/api/system/hardware"):
             self._handle_doctor()
@@ -4240,9 +4368,42 @@ class PAIBridgeHandler(BaseHTTPRequestHandler):
             filtered = [x for x in curr if x.get("id") != p_id]
             try:
                 cfg_p.write_text(json.dumps(filtered, indent=2), encoding="utf-8")
+                if p_id:
+                    safe_pid = re.sub(r"[^a-zA-Z0-9_\-]", "_", p_id)
+                    bundle_dir = _plugin_mgr.bundles_dir / safe_pid
+                    if bundle_dir.is_dir():
+                        shutil.rmtree(bundle_dir, ignore_errors=True)
                 self._send_json({"success": True, "plugins": load_plugins_list()})
             except Exception as e:
                 self._send_json({"success": False, "error": str(e)}, status=500)
+        # 18b. Distill Workflow Skill from Chat Turn
+        elif path == "/api/skills/learn_from_chat":
+            u_prompt = body.get("prompt", "").strip()
+            a_reply = body.get("response", "").strip()
+            sess_id = body.get("session_id", "").strip()
+            proj_p = body.get("project_path", "").strip()
+            if not u_prompt or not a_reply:
+                self._send_json({"success": False, "error": "Prompt and response required to learn a skill."}, status=400)
+            else:
+                learned = _skill_learner.learn_from_chat_turn(
+                    u_prompt,
+                    a_reply,
+                    session_id=sess_id,
+                    project_path=proj_p,
+                    force_save=True,
+                )
+                if learned is None:
+                    self._send_json({"success": False, "error": "Skill rejected (secret material or unsafe content detected)."}, status=400)
+                else:
+                    self._send_json({"success": True, "learned_skill": asdict(learned), "plugins": load_plugins_list()})
+        elif path == "/api/agents/activate":
+            agent_id = body.get("id", "").strip()
+            enabled_flag = bool(body.get("enabled", True))
+            ok_act, msg_act, plug_obj = activate_agent_as_skill(agent_id, _plugin_mgr, enabled=enabled_flag)
+            if not ok_act:
+                self._send_json({"success": False, "error": msg_act}, status=400)
+            else:
+                self._send_json({"success": True, "message": msg_act, "plugin": plug_obj, "plugins": load_plugins_list()})
         elif path == "/api/system/optimize_memory":
             stop_all = bool(body.get("stop_all_engines", True))
             res_opt = memory_optimizer.prepare_memory_for_engine(
@@ -4258,10 +4419,19 @@ class PAIBridgeHandler(BaseHTTPRequestHandler):
             goal = body.get("goal", "").strip()
             folder = body.get("workspace_dir") or body.get("folder", "")
             items = body.get("checklist", [])
+            exec_mode = body.get("mode", "team").strip() or "team"
+            runbook = body.get("runbook", "auto").strip() or "auto"
             auto_run = bool(body.get("auto_run", False))
-            task = _cowork_orchestrator.start_task(title=title, goal=goal, workspace_dir=folder, checklist_items=items)
+            task = _cowork_orchestrator.start_task(
+                title=title,
+                goal=goal,
+                workspace_dir=folder,
+                checklist_items=items,
+                mode=exec_mode,
+                runbook=runbook,
+            )
             if auto_run:
-                _agent_executor.submit(_run_cowork_background_loop, task.task_id, "team")
+                _agent_executor.submit(_run_cowork_background_loop, task.task_id, exec_mode)
             self._send_json({"success": True, "task": asdict(task)})
         # 19b. Cowork Tasks Run Auto
         elif path == "/api/cowork/tasks/run_auto":
@@ -4807,6 +4977,7 @@ class PAIBridgeHandler(BaseHTTPRequestHandler):
     def _handle_team_run(self, body: Dict[str, Any]) -> None:
         task = body.get("task", "").strip()
         project_dir_str = body.get("project_dir", "").strip()
+        runbook = body.get("runbook", "auto").strip() or "auto"
         if not task:
             self._send_json({"error": "Task description is required for AI Team sprint."}, status=400)
             return
@@ -4824,8 +4995,31 @@ class PAIBridgeHandler(BaseHTTPRequestHandler):
         def _team_output(msg: str):
             messages_log.append(str(msg))
 
+        mention_team = resolve_agent_mentions(task)
+        learned_team_ctx, applied_team_skills = _skill_learner.build_skills_context(
+            mention_team.cleaned_prompt or task,
+            base_catalog=SKILLS_CATALOG,
+            max_chars=1400,
+        )
         team = MultiAgentTeam(output_fn=_team_output)
-        res = team.run_collaborative_workflow(task_prompt=task, active_project_dir=p_dir, deep_think=True, max_quality_rounds=3)
+        res = team.run_collaborative_workflow(
+            task_prompt=task,
+            active_project_dir=p_dir,
+            deep_think=True,
+            max_quality_rounds=3,
+            runbook=runbook,
+            learned_skills_context=learned_team_ctx,
+            summoned_agents=mention_team.matched_agents,
+        )
+        for ma in mention_team.matched_agents:
+            applied_team_skills.append({
+                "id": ma.get("id"),
+                "name": f"@{ma.get('short_alias') or ma.get('id')} ({ma.get('name')})",
+                "category": ma.get("category", "Agency Agent"),
+                "usage_count": 1,
+                "auto_learned": False,
+                "is_agency_agent": True,
+            })
 
         # Structure messages into FIPA-ACL events
         fipa_events = []
@@ -4852,6 +5046,10 @@ class PAIBridgeHandler(BaseHTTPRequestHandler):
             "citations": res.get("citations", []),
             "critical_files": res.get("critical_files", []),
             "debug_report": res.get("debug_report", {}),
+            "nexus_runbook": res.get("nexus_runbook"),
+            "learned_skill": res.get("learned_skill"),
+            "summoned_agents": res.get("summoned_agents", []),
+            "applied_skills": applied_team_skills,
             "messages": fipa_events,
             "raw_log": "\n".join(messages_log),
         })
@@ -5193,10 +5391,11 @@ class PAIBridgeHandler(BaseHTTPRequestHandler):
 
     def _compact_and_align_conversation_history(self, history: List[Dict[str, Any]], current_prompt: str) -> Tuple[str, str]:
         """
-        Conversational Context Alignment & History Compaction Engine.
-        1. Synthesizes an aligned search query if current_prompt is anaphoric (e.g. 'rate eka' -> 'usd to lkr rate').
+        Conversational Context Alignment, Coreference Resolution & History Compaction Engine.
+        1. Uses resolve_conversational_coreference() across prior user+assistant turns so pronouns
+           ('it', 'that', 'he', 'eka') map to concrete topic entities for both web search and reasoning.
         2. Distills and compacts older conversation turns into high-salience semantic context.
-        3. Preserves immediate recent turns verbatim so the model maintains 100% coherence across multi-turn chats.
+        3. Preserves immediate recent turns verbatim so the model maintains coherence across multi-turn chats.
         """
         if not history or not isinstance(history, list):
             return current_prompt, current_prompt
@@ -5213,23 +5412,23 @@ class PAIBridgeHandler(BaseHTTPRequestHandler):
         if not valid_msgs:
             return current_prompt, current_prompt
 
-        # Extract previous user questions and assistant answers
-        user_queries = [m["content"] for m in valid_msgs if m["role"] == "user"]
-        last_user_query = user_queries[-1] if user_queries else ""
+        # 1. Coreference & Active Topic Resolution (User + Assistant turns)
+        coref = resolve_conversational_coreference(valid_msgs, current_prompt)
+        aligned_search_query = coref.resolved_search_query if coref.needs_resolution else current_prompt
 
-        # Detect if current prompt is anaphoric, ellipsis or follow-up
-        q_low = current_prompt.lower()
-        follow_up_triggers = (
-            "rate eka", "eka", "it", "that", "again", "why", "how much", "tell me more",
-            "poddak kiyanna", "mokakda", "what about", "and this", "continue", "give me",
-            "denna", "ko", "rate", "price", "val", "cost", "difference", "explain", "thawa"
-        )
-        is_follow_up = len(current_prompt.split()) <= 7 and any(trig in q_low for trig in follow_up_triggers)
-
-        # 1. Synthesize Aligned Search Query for Grounding
-        aligned_search_query = current_prompt
-        if is_follow_up and last_user_query:
-            aligned_search_query = f"{last_user_query} {current_prompt}".strip()
+        # Fallback legacy anaphoric alignment when coref didn't rewrite
+        if not coref.needs_resolution:
+            user_queries = [m["content"] for m in valid_msgs if m["role"] == "user"]
+            last_user_query = user_queries[-1] if user_queries else ""
+            q_low = current_prompt.lower()
+            follow_up_triggers = (
+                "rate eka", "eka", "it", "that", "again", "why", "how much", "tell me more",
+                "poddak kiyanna", "mokakda", "what about", "and this", "continue", "give me",
+                "denna", "ko", "rate", "price", "val", "cost", "difference", "explain", "thawa"
+            )
+            is_follow_up = len(current_prompt.split()) <= 7 and any(trig in q_low for trig in follow_up_triggers)
+            if is_follow_up and last_user_query:
+                aligned_search_query = f"{last_user_query} {current_prompt}".strip()
 
         # 2. History Compaction:
         # If history is short (<= 3 messages), format directly
@@ -5366,6 +5565,10 @@ class PAIBridgeHandler(BaseHTTPRequestHandler):
                 )
 
 
+        # Resolve any @agent-handle mentions across all 280+ Agency Specialist roles
+        mention_res = resolve_agent_mentions(raw_prompt)
+        mention_clean_query = mention_res.cleaned_prompt or raw_prompt
+
         # Handle collaborative AI Team mode inside Chat
         if is_team_mode:
             if not project_path or not Path(project_path).is_dir():
@@ -5394,13 +5597,29 @@ class PAIBridgeHandler(BaseHTTPRequestHandler):
             except ImportError:
                 from multi_agent import MultiAgentTeam
 
+            chat_team_skills_ctx, chat_team_applied = _skill_learner.build_skills_context(
+                mention_clean_query,
+                base_catalog=SKILLS_CATALOG,
+                max_chars=1400,
+            )
             team = MultiAgentTeam(model_name=model)
             res = team.run_collaborative_workflow(
                 team_task,
                 active_project_dir=p_dir,
                 deep_think=True,
                 max_quality_rounds=3,
+                learned_skills_context=chat_team_skills_ctx,
+                summoned_agents=mention_res.matched_agents,
             )
+            for ma in mention_res.matched_agents:
+                chat_team_applied.append({
+                    "id": ma.get("id"),
+                    "name": f"@{ma.get('short_alias') or ma.get('id')} ({ma.get('name')})",
+                    "category": ma.get("category", "Agency Agent"),
+                    "usage_count": 1,
+                    "auto_learned": False,
+                    "is_agency_agent": True,
+                })
 
             # Auto-save any code updates into the project directory
             saved_files = []
@@ -5451,6 +5670,9 @@ class PAIBridgeHandler(BaseHTTPRequestHandler):
                 "qa_verdict": res.get("qa_verdict", ""),
                 "saved_files": saved_files,
                 "messages": fipa_events,
+                "applied_skills": chat_team_applied,
+                "summoned_agents": res.get("summoned_agents", []),
+                "learned_skill": res.get("learned_skill"),
             }
 
         # Check if requested model or prompt is an explicit image synthesis request
@@ -5756,19 +5978,36 @@ class PAIBridgeHandler(BaseHTTPRequestHandler):
         except Exception as auto_exc:
             append_log(f"[Automation] Error evaluating automation: {auto_exc}")
 
-        # Check auto-memory intent: e.g. "remember that I'm...", "don't use..."
+        # Check auto-memory intent: explicit directives ("remember that...", "don't use...") + implicit workflow preferences
         mem_intent = detect_memory_intent(raw_prompt)
         auto_saved_memory = None
         if mem_intent:
             m_type, m_key, m_content = mem_intent
             saved_entry = _auto_memory_mgr.save(mem_type=m_type, key=m_key, content=m_content)
             auto_saved_memory = asdict(saved_entry)
+        else:
+            try:
+                imp_prefs = detect_implicit_preferences(raw_prompt)
+                if imp_prefs:
+                    first_t, first_k, first_c = imp_prefs[0]
+                    saved_imp = _auto_memory_mgr.save(mem_type=first_t, key=first_k, content=first_c, source="inferred")
+                    auto_saved_memory = asdict(saved_imp)
+                    for m_type, m_key, m_content in imp_prefs[1:]:
+                        _auto_memory_mgr.save(mem_type=m_type, key=m_key, content=m_content, source="inferred")
+            except Exception:
+                pass
 
-        # Apply Conversational Context Alignment & History Compaction
-        aligned_search_query, contextual_prompt = self._compact_and_align_conversation_history(history, raw_prompt)
+        # Dual-layer Session Memory Hydration: fall back to persisted session history on disk if client history is empty
+        session_id_val = str(body.get("session_id") or "").strip()
+        if (not history or not isinstance(history, list)) and session_id_val:
+            history = _chat_job_manager.load_session_history(session_id_val, max_messages=20)
+
+        # Apply Conversational Context Alignment, Coreference Resolution & History Compaction
+        coref_eval = resolve_conversational_coreference(history, mention_clean_query)
+        aligned_search_query, contextual_prompt = self._compact_and_align_conversation_history(history, mention_clean_query)
 
         # Proactive Search-First Arbiter: evaluate temporal stability
-        temporal_eval = assess_temporal_stability(raw_prompt)
+        temporal_eval = assess_temporal_stability(aligned_search_query if coref_eval.needs_resolution else mention_clean_query)
         search_first_query = temporal_eval.suggested_search_query or aligned_search_query
 
         # Real-time Web Grounding: Pre-inject authoritative live internet references
@@ -5869,8 +6108,22 @@ class PAIBridgeHandler(BaseHTTPRequestHandler):
         if project_path and Path(project_path).is_dir():
             proj_context = get_project_codebase_context(Path(project_path))
 
-        # Load active plugins / SKILL.md context
-        skills_ctx = _plugin_mgr.format_active_skills_context(raw_prompt, base_catalog=SKILLS_CATALOG)
+        # Load active plugins, learned workflow skills & Agency Specialist SKILL.md context
+        skills_ctx, applied_skills = _skill_learner.build_skills_context(
+            aligned_search_query if coref_eval.needs_resolution else mention_clean_query,
+            base_catalog=SKILLS_CATALOG,
+        )
+        if mention_res.persona_context:
+            skills_ctx = f"{mention_res.persona_context}\n\n{skills_ctx}".strip()
+            for ma in mention_res.matched_agents:
+                applied_skills.insert(0, {
+                    "id": ma.get("id"),
+                    "name": f"@{ma.get('short_alias') or ma.get('id')} ({ma.get('name')})",
+                    "category": ma.get("category", "Agency Agent"),
+                    "usage_count": 1,
+                    "auto_learned": False,
+                    "is_agency_agent": True,
+                })
         tool_idx_ctx = _mcp_hub.tool_index.compact_index_prompt()
 
         # Build full cognitive system prompt using PAI Cognitive Engine v2
@@ -5917,14 +6170,20 @@ class PAIBridgeHandler(BaseHTTPRequestHandler):
         temp_val = float(body.get("temperature", 0.3))
         deep_graph_mermaid = ""
 
+        coref_guidance = (
+            f"\n<resolved_topic_reference>\n{coref_eval.context_hint}\n</resolved_topic_reference>\n"
+            if coref_eval.needs_resolution and coref_eval.context_hint
+            else ""
+        )
+
         prompt, ctx_telemetry = ContextWindowAssembler.assemble(
             budget=ctx_budget,
             cognitive_system_prompt=cognitive_system_prompt,
-            user_query=contextual_prompt,
+            user_query=raw_prompt if history else contextual_prompt,
             tool_index_prompt=tool_idx_ctx,
             grounding_context=grounding_context,
             project_context=proj_context,
-            extra_guidance=f"{puzzle_guidance}\n{clarification_guidance}",
+            extra_guidance=f"{coref_guidance}{puzzle_guidance}\n{clarification_guidance}",
             history_turns=history,
         )
 
@@ -5993,6 +6252,31 @@ class PAIBridgeHandler(BaseHTTPRequestHandler):
                 f"{tot_res.best_answer[:1800]}"
             )
             reply_text = tt_res.final_synthesis or tot_res.best_answer
+        elif len(mention_res.matched_agents) >= 2 and (is_direct_local or installed_names or (is_internet_enabled() and has_keys)):
+            try:
+                try:
+                    from research.multi_agent import MultiAgentTeam
+                except ImportError:
+                    from multi_agent import MultiAgentTeam
+                panel_team = MultiAgentTeam(model_name=model)
+                panel_res = panel_team.run_summoned_agent_panel(
+                    task_prompt=mention_clean_query,
+                    summoned_agents=mention_res.matched_agents,
+                    context_prompt="\n\n".join(x for x in [grounding_context[:1400], proj_context[:1800], contextual_prompt[:1400]] if x),
+                    learned_skills_context=skills_ctx[:1400],
+                )
+                if panel_res.get("success") and panel_res.get("response"):
+                    reply_text = panel_res["response"]
+                    think_text = panel_res.get("thinking", "")
+                    actual_model_used = f"{model} [Multi-Agent Panel: {len(mention_res.matched_agents)} roles]"
+            except Exception:
+                pass
+            if not reply_text:
+                loop_fb_ok, loop_fb_txt = _invoke_active_llm(cognitive_system_prompt, prompt)
+                if loop_fb_ok:
+                    reply_text = loop_fb_txt
+                else:
+                    error_msg = "Failed to execute multi-agent panel."
         elif _mcp_hub.get_live_clients() and (is_direct_local or installed_names or (is_internet_enabled() and has_keys)):
             loop_turns = 8 if ctx_budget.tier == "HIGH" else (5 if ctx_budget.tier == "BALANCED" else 3)
             loop = AgentToolLoop(hub=_mcp_hub, llm_fn=_invoke_active_llm, max_turns=loop_turns)
@@ -6346,6 +6630,22 @@ class PAIBridgeHandler(BaseHTTPRequestHandler):
                 pass
             return None
 
+        # 5. Self-Evolving Procedural Skill Distillation (learn reusable workflows & user habits from this turn)
+        learned_skill_info = None
+        if reply_text and not error_msg:
+            try:
+                distilled = _skill_learner.learn_from_chat_turn(
+                    user_prompt=raw_prompt,
+                    assistant_reply=reply_text,
+                    session_id=session_id_val,
+                    project_path=project_path,
+                    force_save=False,
+                )
+                if distilled is not None:
+                    learned_skill_info = asdict(distilled)
+            except Exception:
+                pass
+
         return {
             "success": True,
             "response": reply_text,
@@ -6360,9 +6660,13 @@ class PAIBridgeHandler(BaseHTTPRequestHandler):
             "project_path": project_path,
             "grounding": grounding_citations,
             "temporal_eval": _safe_asdict(temporal_eval) if "temporal_eval" in locals() else None,
+            "coref_eval": _safe_asdict(coref_eval) if "coref_eval" in locals() else None,
             "puzzle_eval": _safe_asdict(puzzle_eval) if "puzzle_eval" in locals() else None,
             "clarification_eval": _safe_asdict(clarification_eval) if "clarification_eval" in locals() else None,
             "auto_saved_memory": auto_saved_memory if "auto_saved_memory" in locals() else None,
+            "applied_skills": applied_skills if "applied_skills" in locals() else [],
+            "summoned_agents": mention_res.compact_summary_list() if "mention_res" in locals() else [],
+            "learned_skill": learned_skill_info,
             "factcheck": {
                 "claims": factcheck_claims,
                 "report": factcheck_report,

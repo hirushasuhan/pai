@@ -115,9 +115,10 @@ def update_pai_installation():
         if py_file.name not in {"desktop_launcher.py", "apply_pending_update.py"}:
             backend_files.append((f"research/{py_file.name}", target_pai / py_file.name))
         backend_files.append((f"research/{py_file.name}", target_pai / "research" / py_file.name))
-    for data_name in ("model_profiles.json", "catalog.json", "trust.json"):
+    for data_name in ("model_profiles.json", "catalog.json", "trust.json", "agency_agents_catalog.json"):
         if (repo_root / "research" / data_name).is_file():
             backend_files.append((f"research/{data_name}", target_pai / "research" / data_name))
+            backend_files.append((f"research/{data_name}", target_pai / data_name))
             if (target_pai / "router.py").is_file():
                 backend_files.append((f"research/{data_name}", target_pai / data_name))
 

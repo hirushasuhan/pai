@@ -40,6 +40,9 @@ class CoworkTask:
     result_summary: str = ""
     error_message: Optional[str] = None
     mode: str = "team"  # team | deep | council
+    runbook: str = "auto"  # startup_mvp | frontend_ui_craft | backend_architecture | security_hardening | bug_fix_micro | game_simulation | research_strategy
+    nexus_mode: str = "NEXUS-Sprint"
+    skills_used: List[str] = field(default_factory=list)
     max_iterations: int = 12
     current_iteration: int = 0
     quality_score: float = 0.0
@@ -308,14 +311,39 @@ class CoworkOrchestrator:
         checklist_items: Optional[List[str]] = None,
         mode: str = "team",
         max_iterations: int = 12,
+        runbook: str = "auto",
     ) -> CoworkTask:
-        """Spawns a new Cowork task session."""
+        """Spawns a new Cowork task session with NEXUS Runbook routing."""
         tid = uuid.uuid4().hex[:10]
         ws = workspace_dir or self.workspace_path or str(Path.cwd())
+
+        selected_rb: Dict[str, Any] = {}
+        try:
+            try:
+                from research.skill_learner import classify_nexus_runbook
+            except ModuleNotFoundError:
+                from skill_learner import classify_nexus_runbook
+            selected_rb = classify_nexus_runbook(f"{title} {goal}", requested_runbook=runbook)
+        except Exception:
+            selected_rb = {}
+
+        summoned_handles: List[str] = []
+        try:
+            try:
+                from research.agency_registry import resolve_agent_mentions
+            except ModuleNotFoundError:
+                from agency_registry import resolve_agent_mentions
+            m_res = resolve_agent_mentions(f"{title}\n{goal}")
+            summoned_handles = [f"@{a.get('short_alias') or a.get('id')}" for a in m_res.matched_agents]
+        except Exception:
+            summoned_handles = []
 
         checklist = []
         if checklist_items:
             for i, item in enumerate(checklist_items):
+                checklist.append({"id": i + 1, "task": item, "completed": False})
+        elif selected_rb.get("checklist"):
+            for i, item in enumerate(selected_rb["checklist"]):
                 checklist.append({"id": i + 1, "task": item, "completed": False})
         else:
             checklist = [
@@ -323,6 +351,9 @@ class CoworkOrchestrator:
                 {"id": 2, "task": "Execute code synthesis & modifications", "completed": False},
                 {"id": 3, "task": "Run verification & tests", "completed": False},
             ]
+
+        rb_slug = str(selected_rb.get("slug") or (runbook if runbook != "auto" else "startup_mvp"))
+        nexus_m = str(selected_rb.get("mode") or "NEXUS-Sprint")
 
         task = CoworkTask(
             task_id=tid,
@@ -335,10 +366,17 @@ class CoworkOrchestrator:
                 {
                     "timestamp": time.time(),
                     "sender": "Dispatch",
-                    "content": f"Task session '{title}' dispatched to worker (mode={mode}).",
+                    "content": (
+                        f"Task session '{title}' dispatched ({nexus_m} / runbook={rb_slug}, mode={mode}"
+                        + (f", agents={', '.join(summoned_handles)}" if summoned_handles else "")
+                        + ")."
+                    ),
                 }
             ],
             mode=mode,
+            runbook=rb_slug,
+            nexus_mode=nexus_m,
+            skills_used=summoned_handles,
             max_iterations=max(1, int(max_iterations)),
         )
 
@@ -495,12 +533,27 @@ class CoworkOrchestrator:
             if not p_str:
                 continue
             p = Path(p_str)
-            if p.exists() and p.is_file() and p.suffix.lower() == ".py":
+            if p.exists() and p.is_file():
                 try:
-                    import ast
-                    ast.parse(p.read_text(encoding="utf-8"))
-                except SyntaxError as exc:
-                    issues.append(f"Python syntax error in deliverable {p.name}: {exc}")
+                    raw_text = p.read_text(encoding="utf-8", errors="replace")
+                except Exception:
+                    raw_text = ""
+                if p.suffix.lower() == ".py":
+                    try:
+                        import ast
+                        ast.parse(raw_text)
+                    except SyntaxError as exc:
+                        issues.append(f"Python syntax error in deliverable {p.name}: {exc}")
+                try:
+                    try:
+                        from research.ingest import scan_secret_content
+                    except ModuleNotFoundError:
+                        from ingest import scan_secret_content
+                    hit = scan_secret_content(raw_text)
+                    if hit is not None:
+                        issues.append(f"Reality Checker security gate detected secret ({hit}) in deliverable {p.name}")
+                except Exception:
+                    pass
 
         if task.graph_path:
             gp = Path(task.graph_path)

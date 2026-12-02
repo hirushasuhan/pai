@@ -22,7 +22,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-try:
+if __package__ == "research":
     from research import ingest, net_guard
     from research.capabilities import (
         Grant,
@@ -32,7 +32,7 @@ try:
         ToolBroker,
         ToolRequest,
     )
-except ModuleNotFoundError:
+else:
     import ingest
     import net_guard
     from capabilities import (
