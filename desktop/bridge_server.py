@@ -1755,6 +1755,135 @@ def set_model_storage_path(new_path: str) -> bool:
         return False
 
 
+def _validate_safe_cli_dir(raw_dir: Path) -> Optional[Path]:
+    """Validate candidate CLI directory (no control chars, UNC paths, ADS colons, or symlinks)."""
+    try:
+        raw_str = str(raw_dir)
+        if not raw_str or any(ord(c) < 32 for c in raw_str):
+            return None
+        if raw_str.startswith("\\\\") or raw_str.startswith("//"):
+            return None
+        if len(raw_str) > 2 and ":" in raw_str[2:]:
+            return None
+        if raw_dir.exists() and ingest._is_symlink_or_reparse(str(raw_dir)):
+            return None
+        resolved = raw_dir.resolve()
+        return resolved if resolved.is_dir() else None
+    except Exception:
+        return None
+
+
+def ensure_win32_user_path_dir(target_dir: str, reg_subkey: str = "Environment") -> bool:
+    """Safely add a validated local CLI directory to Windows HKCU User PATH via winreg.
+
+    Uses native winreg (never invokes PowerShell subprocesses) and preserves REG_EXPAND_SZ.
+    Respects PAI_DISABLE_WINREG=1 for isolated tests.
+    """
+    if sys.platform != "win32" or os.environ.get("PAI_DISABLE_WINREG") == "1":
+        return False
+    sub = (reg_subkey or "Environment").strip().strip('"').strip("'")
+    if sub.lower() != "environment" and not (
+        sub.lower().startswith("test_") or sub.lower().startswith("pai_test_")
+    ):
+        return False
+    safe_dir = _validate_safe_cli_dir(Path(target_dir))
+    if safe_dir is None:
+        return False
+    target_str = str(safe_dir)
+    target_norm = os.path.normcase(os.path.normpath(target_str))
+
+    try:
+        import winreg
+        with winreg.OpenKey(
+            winreg.HKEY_CURRENT_USER,
+            sub,
+            0,
+            winreg.KEY_READ | winreg.KEY_SET_VALUE,
+        ) as key:
+            try:
+                raw_val, val_type = winreg.QueryValueEx(key, "Path")
+            except FileNotFoundError:
+                raw_val, val_type = "", winreg.REG_EXPAND_SZ
+            if val_type not in (winreg.REG_SZ, winreg.REG_EXPAND_SZ):
+                val_type = winreg.REG_EXPAND_SZ
+            parts = [p for p in str(raw_val or "").split(";") if p]
+            already = any(
+                os.path.normcase(os.path.normpath(os.path.expandvars(p))) == target_norm
+                for p in parts
+            )
+            if not already:
+                parts.append(target_str)
+                winreg.SetValueEx(key, "Path", 0, val_type, ";".join(parts))
+                try:
+                    import ctypes
+                    ctypes.windll.user32.SendMessageTimeoutW(
+                        0xFFFF, 0x001A, 0, "Environment", 2, 2000, None
+                    )
+                except Exception:
+                    pass
+        return True
+    except Exception:
+        return False
+
+
+def _has_valid_cli_manifest(root_dir: Path) -> bool:
+    """Return True if root manifest.json contains an ADR-005 files entry for bin/pai-core.exe."""
+    m_path = root_dir / "manifest.json"
+    if not m_path.is_file():
+        return False
+    try:
+        doc = json.loads(m_path.read_text(encoding="utf-8"))
+        files = doc.get("files") if isinstance(doc, dict) else None
+        return isinstance(files, dict) and isinstance(files.get("bin/pai-core.exe"), dict)
+    except Exception:
+        return False
+
+
+def ensure_hugur_cli_on_path() -> Optional[str]:
+    """Ensure `hugur` CLI launcher and User PATH entry are provisioned when HUGUR Desktop starts."""
+    if sys.platform != "win32" or os.environ.get("PAI_DISABLE_WINREG") == "1":
+        return None
+    try:
+        candidates: list[Path] = []
+        local_app = os.environ.get("LOCALAPPDATA", "").strip()
+        if local_app:
+            for prog in ("HUGUR", "PAI"):
+                cand = Path(local_app) / "Programs" / prog
+                if cand.is_dir():
+                    candidates.append(cand)
+        repo_or_install = Path(__file__).resolve().parent.parent
+        candidates.append(repo_or_install)
+
+        cli_dir: Optional[Path] = None
+        for root in candidates:
+            bin_dir = root / "bin"
+            has_research = (root / "research" / "hugur.py").is_file() or (root / "hugur.py").is_file()
+            if (bin_dir / "hugur.exe").is_file() and _has_valid_cli_manifest(root):
+                cli_dir = bin_dir
+                break
+            if has_research and ((root / "python" / "python.exe").is_file() or bin_dir.is_dir()):
+                if not (bin_dir / "hugur.exe").is_file() or not _has_valid_cli_manifest(root):
+                    bin_dir.mkdir(parents=True, exist_ok=True)
+                    hugur_cmd = bin_dir / "hugur.cmd"
+                    script_rel = "..\\research\\hugur.py" if (root / "research" / "hugur.py").is_file() else "..\\hugur.py"
+                    py_rel = "..\\python\\python.exe" if (root / "python" / "python.exe").is_file() else "python"
+                    hugur_cmd.write_text(
+                        f'@echo off\r\nsetlocal\r\n"%~dp0{py_rel}" -B "%~dp0{script_rel}" %*\r\n',
+                        encoding="utf-8",
+                    )
+                cli_dir = bin_dir
+                break
+            if (root / "hugur.cmd").is_file():
+                cli_dir = root
+                break
+
+        if cli_dir is not None and ensure_win32_user_path_dir(str(cli_dir)):
+            return str(cli_dir)
+    except Exception:
+        pass
+    return None
+
+
 def create_physical_model_folder(storage_path: str, model_name: str, model_type: str = "text") -> None:
     """Ensure model directory and manifest files are visibly created in target storage directory.
 
@@ -6365,6 +6494,7 @@ def run_bridge_server():
     actual_port = server.server_address[1]
     # FINDING-01: Readiness marker for Tauri/desktop_launcher port discovery (no token in stdout)
     print(f'PAI_BRIDGE_READY {{"port": {actual_port}}}', flush=True)
+    threading.Thread(target=ensure_hugur_cli_on_path, daemon=True).start()
     print(f"================================================================================")
     print(f"HUGUR DESKTOP BRIDGE SERVER ACTIVE ON http://{HOST}:{actual_port}")
     print(f"Strict loopback binding verified (Threat T21 Compliant).")

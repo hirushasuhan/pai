@@ -338,16 +338,16 @@ def check_and_apply_pending() -> bool:
                     except Exception as locked_err:
                         _log_update(f"[WARN] Could not overwrite {member}: {locked_err}")
 
-            # Sync extracted UI files to canonical UI directories
+            # Sync extracted UI files to canonical UI directories (never overwrite root release manifest.json with PWA manifest.json)
             for fname in ["index.html", "style.css", "app.js", "manifest.json", "VERSION"]:
                 src_f = pai_dir / "ui" / fname
-                if not src_f.is_file():
+                if fname != "manifest.json" and not src_f.is_file():
                     src_f = pai_dir / fname
                 if src_f.is_file():
                     ui_targets = [pai_dir / "ui"]
                     if (pai_dir / "desktop").is_dir():
                         ui_targets.append(pai_dir / "desktop" / "ui")
-                    if (pai_dir / "index.html").is_file() or (pai_dir / "app.js").is_file():
+                    if fname != "manifest.json" and ((pai_dir / "index.html").is_file() or (pai_dir / "app.js").is_file()):
                         ui_targets.append(pai_dir)
                     for d in ui_targets:
                         _copy_if_different(src_f, d / fname)

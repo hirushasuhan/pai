@@ -360,11 +360,20 @@ int wmain(int argc, wchar_t *argv[]) {
         }
     }
 
-    /* Fast-path: pai --version / pai -v (prints tag, e.g. pai v1.0.0-rc1, Finding BT & spec §13) */
+    /* Detect invoked CLI identity from executable filename (hugur.exe vs pai.exe) */
+    const wchar_t *exe_basename = exe_path;
+    for (const wchar_t *p = exe_path; *p; p++) {
+        if (*p == L'\\' || *p == L'/') {
+            exe_basename = p + 1;
+        }
+    }
+    BOOL is_hugur_cli = (_wcsnicmp(exe_basename, L"hugur", 5) == 0);
+
+    /* Fast-path: hugur/pai --version / -v (prints tag, e.g. pai v1.0.0-rc1, Finding BT & spec §13) */
     if (argc == 2 && (wcscmp(argv[1], L"--version") == 0 || wcscmp(argv[1], L"-v") == 0)) {
         wchar_t ver[64];
         if (extract_tag_or_version_from_manifest(manifest_path, ver, 64)) {
-            wprintf(L"pai %ls\n", ver);
+            wprintf(L"%ls %ls\n", is_hugur_cli ? L"hugur" : L"pai", ver);
             return 0;
         }
     }
@@ -397,9 +406,16 @@ int wmain(int argc, wchar_t *argv[]) {
         return 1;
     }
 
-    /* 5. Verify research/pai.py existence */
+    /* 5. Verify research/hugur.py (for hugur.exe) or research/pai.py existence */
     wchar_t script_path[PAI_MAX_PATH];
-    _snwprintf(script_path, PAI_MAX_PATH, L"%ls\\research\\pai.py", install_root);
+    if (is_hugur_cli) {
+        _snwprintf(script_path, PAI_MAX_PATH, L"%ls\\research\\hugur.py", install_root);
+        if (!file_exists(script_path)) {
+            _snwprintf(script_path, PAI_MAX_PATH, L"%ls\\research\\pai.py", install_root);
+        }
+    } else {
+        _snwprintf(script_path, PAI_MAX_PATH, L"%ls\\research\\pai.py", install_root);
+    }
     if (!file_exists(script_path)) {
         print_error_f(L"research entrypoint not found at %ls", script_path);
         return 1;

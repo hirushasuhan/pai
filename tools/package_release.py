@@ -136,6 +136,36 @@ def package_release(version: str, channel: str, output_dir: Path) -> None:
             (staging_dir / "bin").mkdir(parents=True, exist_ok=True)
             shutil.copy2(helper_exe, staging_dir / "bin" / bin_name)
 
+    # 5a. Bundle native CLI launchers (bin/hugur.exe, bin/pai.exe), core binary (bin/pai-core.exe), and PATH helper
+    bin_dir = staging_dir / "bin"
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    if pai_core_bin:
+        shutil.copy2(pai_core_bin, bin_dir / "pai-core.exe")
+    if hugur_core_bin:
+        shutil.copy2(hugur_core_bin, bin_dir / "hugur-core.exe")
+
+    try:
+        packaging_dir = REPO_ROOT / "packaging"
+        if str(REPO_ROOT) not in sys.path:
+            sys.path.insert(0, str(REPO_ROOT))
+        from packaging.build_launcher import build_launcher
+
+        built_pai_exe = build_launcher(bin_dir / "pai.exe")
+        shutil.copy2(built_pai_exe, bin_dir / "hugur.exe")
+        print(f"  [Built Native CLI Launchers]: bin/hugur.exe & bin/pai.exe ({built_pai_exe.stat().st_size:,} bytes)")
+    except Exception as launcher_err:
+        print(f"  [WARN] Native CLI launcher build skipped ({launcher_err}); writing CMD shims as fallback")
+        for cli_name, script_name in (("hugur.cmd", "hugur.py"), ("pai.cmd", "pai.py")):
+            (bin_dir / cli_name).write_text(
+                f'@echo off\r\nsetlocal\r\n"%~dp0..\\python\\python.exe" -B "%~dp0..\\research\\{script_name}" %*\r\n',
+                encoding="utf-8",
+            )
+
+    update_path_ps1 = REPO_ROOT / "packaging" / "update_path.ps1"
+    if update_path_ps1.is_file():
+        (staging_dir / "tools").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(update_path_ps1, staging_dir / "tools" / "update_path.ps1")
+
     # 5b. Copy Python engine modules (`research/`) and trust metadata (excluding tests/caches)
     research_src = REPO_ROOT / "research"
     if research_src.is_dir():
@@ -148,6 +178,34 @@ def package_release(version: str, channel: str, output_dir: Path) -> None:
     if const_src.is_file():
         (staging_dir / "docs").mkdir(parents=True, exist_ok=True)
         shutil.copy2(const_src, staging_dir / "docs" / "CONSTITUTION.md")
+
+    # 5c. Generate per-file ADR-005 runtime manifest.json inside staging_dir for native launcher verification
+    runtime_files: dict[str, dict[str, object]] = {}
+    for root_dir, _, files in os.walk(staging_dir):
+        for fname in sorted(files):
+            if fname == "manifest.json":
+                continue
+            fpath = Path(root_dir) / fname
+            rel_posix = fpath.relative_to(staging_dir).as_posix()
+            runtime_files[rel_posix] = {
+                "size": fpath.stat().st_size,
+                "sha256": sha256_file(fpath),
+            }
+    (staging_dir / "manifest.json").write_text(
+        json.dumps(
+            {
+                "format": 1,
+                "product": "hugur",
+                "version": version,
+                "tag": f"v{version}",
+                "platform": "win-x64",
+                "files": runtime_files,
+            },
+            indent=2,
+            sort_keys=True,
+        ),
+        encoding="utf-8",
+    )
 
     # 6. Create Zip Archives
     payload_zip = output_dir / f"pai-payload-{version}-win-x64.zip"

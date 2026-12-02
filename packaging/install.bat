@@ -148,11 +148,12 @@ echo.
 echo ===================================================================
 echo Installation Complete!
 echo.
-echo To start using PAI, open a NEW Command Prompt or PowerShell window:
+echo To start using HUGUR AI, open a NEW Command Prompt or PowerShell window:
 echo.
-echo    where pai
-echo    pai --version
-echo    pai --help
+echo    hugur
+echo    hugur --version
+echo    hugur --help
+echo    (Legacy 'pai' alias is also available)
 echo.
 echo To uninstall at any time, run:
 echo    "%TARGET_DIR%\uninstall.bat"

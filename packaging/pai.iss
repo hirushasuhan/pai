@@ -60,6 +60,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Icons]
 Name: "{autoprograms}\Personal Agentic AI\PAI Studio"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\research\desktop_launcher.py"""; WorkingDir: "{app}"; IconFilename: "{app}\assets\pai.ico"; Comment: "Personal Agentic AI Studio"
+Name: "{autoprograms}\Personal Agentic AI\HUGUR Terminal"; Filename: "{app}\bin\hugur.exe"; WorkingDir: "{app}"; IconFilename: "{app}\assets\pai.ico"; Comment: "HUGUR Interactive Shell"
 Name: "{autoprograms}\Personal Agentic AI\PAI Terminal"; Filename: "{app}\bin\pai.exe"; WorkingDir: "{app}"; IconFilename: "{app}\assets\pai.ico"; Comment: "PAI Interactive Shell"
 Name: "{autodesktop}\PAI Studio"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\research\desktop_launcher.py"""; WorkingDir: "{app}"; IconFilename: "{app}\assets\pai.ico"; Comment: "Personal Agentic AI Studio"; Tasks: desktopicon
 

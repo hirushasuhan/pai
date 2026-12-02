@@ -266,6 +266,8 @@ def build_portable_zip(
             extra_files["install.bat"] = inst_bat
             extra_files["uninstall.bat"] = uninst_bat
             extra_files["tools/update_path.ps1"] = update_ps
+            if launcher_bin and Path(launcher_bin).is_file():
+                extra_files["bin/hugur.exe"] = Path(launcher_bin)
 
         # 3. Assemble payload and generate manifest.json
         payload_meta = build_payload(

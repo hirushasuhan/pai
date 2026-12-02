@@ -175,9 +175,40 @@ class TestNativeRegistryHardening(unittest.TestCase):
             {"PAI_CONFIG_DIR": td, "PAI_DISABLE_WINREG": "1"},
         ):
             set_model_storage_path(td)
+            bridge_server.ensure_win32_user_path_dir(td)
             for call_args in mock_subproc.call_args_list:
                 cmd_line = " ".join(str(a) for a in call_args[0][0])
                 self.assertNotIn("powershell", cmd_line.lower())
+
+    def test_ensure_win32_user_path_dir_validation_and_registry(self):
+        # Negative controls: reject control chars, UNC network paths, ADS colons, non-test reg subkeys
+        self.assertFalse(bridge_server.ensure_win32_user_path_dir("C:\\bin\ncmd.exe", reg_subkey="PAI_TEST_Env_CLI"))
+        self.assertFalse(bridge_server.ensure_win32_user_path_dir("\\\\evil-share\\bin", reg_subkey="PAI_TEST_Env_CLI"))
+        self.assertFalse(bridge_server.ensure_win32_user_path_dir("C:\\foo:stream", reg_subkey="PAI_TEST_Env_CLI"))
+        if sys.platform == "win32":
+            with tempfile.TemporaryDirectory() as td:
+                self.assertFalse(bridge_server.ensure_win32_user_path_dir(td, reg_subkey="Software\\Microsoft\\Windows\\CurrentVersion\\Run"))
+                import winreg
+                test_subkey = "PAI_TEST_HUGUR_CLI_PATH"
+                k = winreg.CreateKey(winreg.HKEY_CURRENT_USER, test_subkey)
+                winreg.SetValueEx(k, "Path", 0, winreg.REG_EXPAND_SZ, r"%USERPROFILE%\bin")
+                winreg.CloseKey(k)
+                try:
+                    env_clean = os.environ.copy()
+                    env_clean.pop("PAI_DISABLE_WINREG", None)
+                    with patch.dict(os.environ, env_clean, clear=True):
+                        ok = bridge_server.ensure_win32_user_path_dir(td, reg_subkey=test_subkey)
+                    self.assertTrue(ok)
+                    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, test_subkey) as rk:
+                        val, vtype = winreg.QueryValueEx(rk, "Path")
+                    self.assertEqual(vtype, winreg.REG_EXPAND_SZ)
+                    self.assertIn(str(Path(td).resolve()), val)
+                    self.assertIn(r"%USERPROFILE%\bin", val)
+                finally:
+                    try:
+                        winreg.DeleteKey(winreg.HKEY_CURRENT_USER, test_subkey)
+                    except OSError:
+                        pass
 
 
 class TestUpdaterSecurity(unittest.TestCase):
@@ -395,6 +426,36 @@ class TestUpdaterSecurity(unittest.TestCase):
             finally:
                 srv.shutdown()
                 srv.server_close()
+
+    def test_apply_pending_update_preserves_root_manifest_over_ui_manifest(self):
+        import hashlib
+        import zipfile
+        from desktop.apply_pending_update import check_and_apply_pending
+
+        with tempfile.TemporaryDirectory() as td:
+            pai_dir = Path(td) / "Programs" / "PAI"
+            (pai_dir / "ui").mkdir(parents=True, exist_ok=True)
+            (pai_dir / "VERSION").write_text("1.5.1-beta.1", encoding="utf-8")
+            (pai_dir / "index.html").write_text("<html>old flat</html>", encoding="utf-8")
+            root_manifest = {"format": 1, "files": {"bin/pai-core.exe": {"sha256": "a" * 64, "size": 12}}}
+            (pai_dir / "manifest.json").write_text(json.dumps(root_manifest), encoding="utf-8")
+
+            good_zip = Path(td) / "pai-desktop-1.5.2-win-x64.zip"
+            with zipfile.ZipFile(good_zip, "w", zipfile.ZIP_DEFLATED) as zf:
+                zf.writestr("ui/index.html", "<html>new</html>")
+                zf.writestr("ui/manifest.json", '{"name": "HUGUR Studio PWA"}')
+            good_sha = hashlib.sha256(good_zip.read_bytes()).hexdigest()
+            (pai_dir / "pending_update.json").write_text(json.dumps({
+                "target_version": "1.5.2",
+                "staged_path": str(good_zip),
+                "expected_sha256": good_sha,
+            }), encoding="utf-8")
+            with patch.dict(os.environ, {"LOCALAPPDATA": td}):
+                self.assertTrue(check_and_apply_pending())
+            # ui/manifest.json must stay in ui/, never overwrite root ADR-005 manifest.json
+            loaded_root = json.loads((pai_dir / "manifest.json").read_text(encoding="utf-8"))
+            self.assertIn("bin/pai-core.exe", loaded_root.get("files", {}))
+            self.assertIn("HUGUR Studio PWA", (pai_dir / "ui" / "manifest.json").read_text(encoding="utf-8"))
 
 
 class TestUIAndCSPSecurity(unittest.TestCase):

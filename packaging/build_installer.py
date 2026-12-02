@@ -267,6 +267,7 @@ def build_inno_installer(
             "uninstall.bat": packaging_dir / "uninstall.bat",
             "tools/update_path.ps1": packaging_dir / "update_path.ps1",
             "AGREEMENT.txt": agreement_file,
+            "bin/hugur.exe": built_launcher,
         }
 
         build_payload(

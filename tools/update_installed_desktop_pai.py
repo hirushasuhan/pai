@@ -77,6 +77,9 @@ def update_pai_installation():
     for dest in ui_destinations:
         dest.mkdir(parents=True, exist_ok=True)
         for fname in ["index.html", "style.css", "app.js", "manifest.json"]:
+            if fname == "manifest.json" and dest == target_pai:
+                # Preserve root release/launcher manifest.json (never overwrite with PWA web manifest)
+                continue
             src_f = ui_src / fname
             if src_f.is_file():
                 dest_f = dest / fname
@@ -122,6 +125,66 @@ def update_pai_installation():
                 print(f"[OK] Updated python module: {src_rel} -> {dest_path}")
             except Exception as e:
                 print(f"[WARN] Could not copy {dest_path}: {e}")
+
+    # 3b. Sync native core + CLI launchers (bin/hugur.exe, bin/pai.exe, bin/pai-core.exe) & User PATH
+    bin_dir = target_pai / "bin"
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    for core_name in ("pai-core.exe", "hugur-core.exe"):
+        core_src = repo_root / "core" / "target" / "release" / core_name
+        if core_src.is_file():
+            shutil.copy2(core_src, bin_dir / core_name)
+            (target_pai / "core").mkdir(parents=True, exist_ok=True)
+            shutil.copy2(core_src, target_pai / "core" / core_name)
+            print(f"[OK] Updated core binary: {bin_dir / core_name}")
+
+    try:
+        sys.path.insert(0, str(repo_root))
+        from packaging.build_launcher import build_launcher
+        built_pai = build_launcher(bin_dir / "pai.exe")
+        shutil.copy2(built_pai, bin_dir / "hugur.exe")
+        stale_cmd = bin_dir / "hugur.cmd"
+        if stale_cmd.is_file():
+            stale_cmd.unlink()
+        print(f"[OK] Built and installed CLI launchers: {bin_dir / 'hugur.exe'} & {bin_dir / 'pai.exe'}")
+    except Exception as e:
+        print(f"[WARN] Could not build native CLI launcher ({e}); installing hugur.cmd fallback")
+        py_rel = "..\\python\\python.exe" if (target_pai / "python" / "python.exe").is_file() else "python"
+        (bin_dir / "hugur.cmd").write_text(
+            f'@echo off\r\nsetlocal\r\n"%~dp0{py_rel}" -B "%~dp0..\\research\\hugur.py" %*\r\n',
+            encoding="utf-8",
+        )
+
+    # Restore/update root release manifest.json with current bin/pai-core.exe SHA-256
+    pai_core_dest = bin_dir / "pai-core.exe"
+    if pai_core_dest.is_file():
+        import hashlib, json
+        ver_str = "1.5.2-beta.1"
+        if v_src.is_file():
+            ver_str = v_src.read_text(encoding="utf-8").strip() or ver_str
+        core_bytes = pai_core_dest.read_bytes()
+        core_sha = hashlib.sha256(core_bytes).hexdigest().lower()
+        root_manifest = {
+            "format": 1,
+            "product": "hugur",
+            "version": ver_str,
+            "tag": f"v{ver_str}",
+            "files": {
+                "bin/pai-core.exe": {
+                    "size": len(core_bytes),
+                    "sha256": core_sha,
+                }
+            },
+        }
+        (target_pai / "manifest.json").write_text(json.dumps(root_manifest, indent=2), encoding="utf-8")
+        print(f"[OK] Updated root launcher manifest.json (bin/pai-core.exe sha256={core_sha[:12]}...)")
+
+    # Ensure bin_dir is registered in HKCU User PATH
+    try:
+        from desktop.bridge_server import ensure_win32_user_path_dir
+        if ensure_win32_user_path_dir(str(bin_dir)):
+            print(f"[OK] Verified User PATH includes: {bin_dir}")
+    except Exception as e:
+        print(f"[WARN] Could not register PATH entry: {e}")
 
     # 4. Refresh Desktop shortcut
     desktop = Path.home() / "Desktop"
