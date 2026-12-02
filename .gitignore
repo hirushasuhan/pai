@@ -68,6 +68,7 @@ dist/
 
 # User config & machine calibration profiles (ADR-010)
 .pai/
+.hugur/
 machine_profile.json
 
 # Frozen corpus snapshot directory (Finding AS)
@@ -78,3 +79,4 @@ tools/corpus/manual_projects/
 
 # Large raw branding originals (kept locally/externally, never committed to git)
 public/PAI Logo.png
+public/HUGUR Logo.png

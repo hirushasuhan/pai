@@ -55,7 +55,7 @@ def make_zip(source_dir: Path, zip_dest: Path) -> None:
 
 def package_release(version: str, channel: str, output_dir: Path) -> None:
     print("=" * 64)
-    print(f"  [Packaging] PAI Release v{version} ({channel})")
+    print(f"  [Packaging] HUGUR AI Release v{version} ({channel})")
     print("=" * 64)
 
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -64,32 +64,49 @@ def package_release(version: str, channel: str, output_dir: Path) -> None:
         shutil.rmtree(staging_dir)
     staging_dir.mkdir(parents=True, exist_ok=True)
 
-    # 1. Locate pai-desktop.exe
+    # 1. Locate hugur-desktop.exe (prefer new binary, fallback to pai-desktop.exe)
     desktop_candidates = [
+        REPO_ROOT / "desktop" / "src-tauri" / "target" / "release" / "hugur-desktop.exe",
+        REPO_ROOT / "desktop" / "target" / "release" / "hugur-desktop.exe",
+        REPO_ROOT / "desktop" / "hugur-desktop.exe",
         REPO_ROOT / "desktop" / "src-tauri" / "target" / "release" / "pai-desktop.exe",
         REPO_ROOT / "desktop" / "target" / "release" / "pai-desktop.exe",
         REPO_ROOT / "target" / "release" / "pai-desktop.exe",
         REPO_ROOT / "desktop" / "pai-desktop.exe",
     ]
-    desktop_bin = find_binary(desktop_candidates, "pai-desktop.exe")
+    desktop_bin = find_binary(desktop_candidates, "hugur-desktop.exe / pai-desktop.exe")
     if not desktop_bin:
         raise FileNotFoundError(
-            f"Could not find pai-desktop.exe in any expected path:\n"
+            f"Could not find hugur-desktop.exe or pai-desktop.exe in any expected path:\n"
             + "\n".join(str(p) for p in desktop_candidates)
         )
+    shutil.copy2(desktop_bin, staging_dir / "hugur-desktop.exe")
     shutil.copy2(desktop_bin, staging_dir / "pai-desktop.exe")
 
-    # 2. Locate pai-core.exe (optional but bundled if present)
-    core_candidates = [
-        REPO_ROOT / "core" / "target" / "release" / "pai-core.exe",
-        REPO_ROOT / "core" / "pai-core.exe",
-        REPO_ROOT / "target" / "release" / "pai-core.exe",
-    ]
-    core_bin = find_binary(core_candidates, "pai-core.exe")
-    if core_bin:
-        core_dir = staging_dir / "core"
+    # 2. Locate hugur-core.exe & pai-core.exe (bundled if present)
+    core_dir = staging_dir / "core"
+    hugur_core_bin = find_binary(
+        [
+            REPO_ROOT / "core" / "target" / "release" / "hugur-core.exe",
+            REPO_ROOT / "core" / "hugur-core.exe",
+            REPO_ROOT / "target" / "release" / "hugur-core.exe",
+        ],
+        "hugur-core.exe",
+    )
+    pai_core_bin = find_binary(
+        [
+            REPO_ROOT / "core" / "target" / "release" / "pai-core.exe",
+            REPO_ROOT / "core" / "pai-core.exe",
+            REPO_ROOT / "target" / "release" / "pai-core.exe",
+        ],
+        "pai-core.exe",
+    )
+    if hugur_core_bin or pai_core_bin:
         core_dir.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(core_bin, core_dir / "pai-core.exe")
+        if hugur_core_bin:
+            shutil.copy2(hugur_core_bin, core_dir / "hugur-core.exe")
+        if pai_core_bin:
+            shutil.copy2(pai_core_bin, core_dir / "pai-core.exe")
 
     # 3. Copy canonical UI directory
     ui_src = REPO_ROOT / "desktop" / "ui"

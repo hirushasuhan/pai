@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.5.2-beta.1] — 2026-12-02 — HUGUR AI Rebrand, Monochrome Branding Assets & Project-HUGUR Auto-Updater
+
+### Brand Identity & Iconography
+- **HUGUR AI Rebrand**: Renamed primary product branding from Personal Agentic AI (PAI) to **HUGUR AI** and desktop application to **HUGUR Studio** (`com.hugur.studio`) across UI, CLI, Rust core, installers, and documentation, while preserving legacy compatibility shims (`pai.cmd`, `research/pai.py`, `~/.pai`, `pai-core`, `pai-desktop`, `X-PAI-Token`).
+- **Monochrome Architectural Icon Set**: Added architectural geometric `H` + mind-node icon assets (`desktop/ui/assets/hugur-logo-512.png`, `hugur.ico`, `desktop/src-tauri/icons/*`, `packaging/assets/*`).
+
+### CLI, Rust Core & Desktop Compatibility
+- **CLI Entrypoint (`hugur`)**: Added root `hugur.cmd` and `research/hugur.py` entrypoint routing to `pai.main(..., prog="hugur")`, updated `install.bat`, `research/shell.py`, and `research/config.py` (`~/.hugur` with fallback to existing `~/.pai`), and extended `research/pai_core_bridge.py` for `HUGUR_*` environment variables and dual binary discovery.
+- **Dual Rust Policy Core Binaries**: Updated `core/Cargo.toml` (`default-run = "hugur-core"`) to emit both `hugur-core` and `pai-core` from shared memory-safe policy code without breaking conformance parity or pin checks.
+
+### GitHub Releases & Updater Hardening
+- **`hirushasuhan/Project-HUGUR` Update Target**: Updated `desktop/bridge_server.py`, `.github/workflows/release.yml`, `tools/package_release.py`, and `tools/publish_release.py` to target `hirushasuhan/Project-HUGUR`.
+- **Update Flow Fixes**: Fixed `apply_update()` vs `apply_pending_update.py` install-directory matching (`Programs\HUGUR` / `Programs\PAI`), added regex validation on GitHub owner/repo inputs, prioritized `.zip` payload archives over `.exe` setup assets during release discovery, and synchronized updated `ui/assets` during extraction (`test_desktop_security.py`).
+- **Version Alignment**: Synchronized `VERSION`, `desktop/ui/VERSION`, `desktop/bridge_server.py`, and Tauri configuration/code to `1.5.2-beta.1`.
+
 ## [1.5.1-beta.2] — 2026-12-02 — Monochrome Workstation UI, Responsive Snap Layout & Storage Root Self-Healing
 
 ### Monochrome Studio UI Redesign & Navigation

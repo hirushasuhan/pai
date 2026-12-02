@@ -69,9 +69,22 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 logger = logging.getLogger("pai.core_bridge")
 
-PAI_USE_RUST_CORE = os.environ.get("PAI_USE_RUST_CORE", "1").lower() in ("1", "true", "yes")
-PAI_RUST_FALLBACK_PYTHON = os.environ.get("PAI_RUST_FALLBACK_PYTHON", "0").lower() in ("1", "true", "yes")
-PAI_SHADOW_COMPARE = os.environ.get("PAI_SHADOW_COMPARE", "1").lower() in ("1", "true", "yes")
+def _env_first(primary: str, legacy: str, default: Optional[str] = None) -> Optional[str]:
+    val = os.environ.get(primary)
+    if val is not None and val != "":
+        return val
+    val = os.environ.get(legacy)
+    if val is not None and val != "":
+        return val
+    return default
+
+
+PAI_USE_RUST_CORE = (_env_first("HUGUR_USE_RUST_CORE", "PAI_USE_RUST_CORE", "1") or "1").lower() in ("1", "true", "yes")
+PAI_RUST_FALLBACK_PYTHON = (_env_first("HUGUR_RUST_FALLBACK_PYTHON", "PAI_RUST_FALLBACK_PYTHON", "0") or "0").lower() in ("1", "true", "yes")
+PAI_SHADOW_COMPARE = (_env_first("HUGUR_SHADOW_COMPARE", "PAI_SHADOW_COMPARE", "1") or "1").lower() in ("1", "true", "yes")
+HUGUR_USE_RUST_CORE = PAI_USE_RUST_CORE
+HUGUR_RUST_FALLBACK_PYTHON = PAI_RUST_FALLBACK_PYTHON
+HUGUR_SHADOW_COMPARE = PAI_SHADOW_COMPARE
 
 _FALLBACK_WARNING_EMITTED = False
 
@@ -86,7 +99,7 @@ def is_python_fallback_forced() -> bool:
     """Returns True if the 1-release fallback to Python is active via kill switch."""
     if PAI_RUST_FALLBACK_PYTHON:
         return True
-    return os.environ.get("PAI_RUST_FALLBACK_PYTHON", "0").lower() in ("1", "true", "yes")
+    return (_env_first("HUGUR_RUST_FALLBACK_PYTHON", "PAI_RUST_FALLBACK_PYTHON", "0") or "0").lower() in ("1", "true", "yes")
 
 
 def is_core_binary_available() -> bool:
@@ -113,7 +126,7 @@ def get_bridge_mode() -> str:
     if is_python_fallback_forced():
         return "forced fallback (kill-switch)"
 
-    env_val = os.environ.get("PAI_USE_RUST_CORE")
+    env_val = _env_first("HUGUR_USE_RUST_CORE", "PAI_USE_RUST_CORE")
     if env_val is not None:
         if env_val.lower() in ("1", "true", "yes"):
             return "explicitly-enabled"
@@ -131,11 +144,11 @@ def is_rust_core_enabled() -> bool:
     """
     Returns True if Rust core should be used for execution.
     In Release N:
-    - If kill-switch PAI_RUST_FALLBACK_PYTHON=1 is set -> False (pure Python).
+    - If kill-switch HUGUR_RUST_FALLBACK_PYTHON / PAI_RUST_FALLBACK_PYTHON=1 is set -> False (pure Python).
     - If PAI_USE_RUST_CORE module flag is False -> False (pure Python).
     - If binary exists and passes handshake -> True.
     - If binary is missing or failed handshake:
-        - If PAI_USE_RUST_CORE is explicitly '1' in env -> True (strict mode; fails closed).
+        - If HUGUR_USE_RUST_CORE / PAI_USE_RUST_CORE is explicitly '1' in env -> True (strict mode; fails closed).
         - Otherwise (default-on): False (graceful fallback to pure Python with warning).
     """
     global _FALLBACK_WARNING_EMITTED
@@ -148,21 +161,21 @@ def is_rust_core_enabled() -> bool:
     if is_core_binary_available():
         return True
 
-    env_val = os.environ.get("PAI_USE_RUST_CORE")
+    env_val = _env_first("HUGUR_USE_RUST_CORE", "PAI_USE_RUST_CORE")
     if env_val is not None and env_val.lower() in ("1", "true", "yes"):
         return True
 
     if not _FALLBACK_WARNING_EMITTED:
         _FALLBACK_WARNING_EMITTED = True
         logger.warning(
-            "pai-core binary not found or failed handshake; gracefully falling back to pure Python reference mode."
+            "hugur-core / pai-core binary not found or failed handshake; gracefully falling back to pure Python reference mode."
         )
     return False
 
 
 def is_shadow_compare_enabled() -> bool:
     """Returns True if shadow comparison against the Python reference is enabled."""
-    env_val = os.environ.get("PAI_SHADOW_COMPARE")
+    env_val = _env_first("HUGUR_SHADOW_COMPARE", "PAI_SHADOW_COMPARE")
     if env_val is not None:
         return env_val.lower() in ("1", "true", "yes")
     return bool(PAI_SHADOW_COMPARE)
@@ -314,14 +327,17 @@ def _get_write_failure_marker_paths(log_path: Optional[Path] = None) -> List[Pat
         pass
 
     try:
+        candidates.append(Path(tempfile.gettempdir()) / f"hugur_{marker_name}")
         candidates.append(Path(tempfile.gettempdir()) / f"pai_{marker_name}")
     except Exception:
         pass
 
     try:
-        pai_dir_env = os.environ.get("PAI_DIR")
-        pai_dir = Path(pai_dir_env) if pai_dir_env else Path.home() / ".pai"
-        candidates.append(pai_dir / marker_name)
+        dir_env = _env_first("HUGUR_DIR", "PAI_DIR")
+        state_dir = Path(dir_env) if dir_env else Path.home() / ".hugur"
+        candidates.append(state_dir / marker_name)
+        if not dir_env:
+            candidates.append(Path.home() / ".pai" / marker_name)
     except Exception:
         pass
 
@@ -923,8 +939,8 @@ def check_handshake(binary_path: str) -> Dict[str, Any]:
 
 
 def _verify_pinned_binary_hash(bin_path: str) -> None:
-    """Verifies binary SHA-256 matches PAI_CORE_SHA256 env var if set."""
-    pinned = os.environ.get("PAI_CORE_SHA256")
+    """Verifies binary SHA-256 matches HUGUR_CORE_SHA256 or PAI_CORE_SHA256 env var if set."""
+    pinned = _env_first("HUGUR_CORE_SHA256", "PAI_CORE_SHA256")
     if pinned:
         pinned = pinned.strip().lower()
         import hashlib
@@ -932,24 +948,24 @@ def _verify_pinned_binary_hash(bin_path: str) -> None:
             actual = hashlib.sha256(f.read()).hexdigest().lower()
         if actual != pinned:
             raise CoreBridgeUnavailableError(
-                f"pai-core binary at '{bin_path}' failed pinned SHA-256 check: "
+                f"hugur-core/pai-core binary at '{bin_path}' failed pinned SHA-256 check: "
                 f"expected {pinned}, got {actual}"
             )
 
 
 def find_core_binary() -> str:
     """
-    Locates the platform-compatible pai-core binary.
+    Locates the platform-compatible hugur-core (or legacy pai-core) binary.
     By default:
-      - Checks explicit PAI_CORE_BIN environment variable if set.
+      - Checks explicit HUGUR_CORE_BIN or PAI_CORE_BIN environment variable if set.
       - Checks repository build locations: core/target/{release,debug}.
-    System PATH lookup (shutil.which) requires explicit opt-in via PAI_CORE_ALLOW_PATH=1.
-    Validates pinned hash if PAI_CORE_SHA256 is set.
+    System PATH lookup (shutil.which) requires explicit opt-in via HUGUR_CORE_ALLOW_PATH=1 or PAI_CORE_ALLOW_PATH=1.
+    Validates pinned hash if HUGUR_CORE_SHA256 or PAI_CORE_SHA256 is set.
     Caches negative lookup in _CORE_BIN_NOT_FOUND to avoid repeated filesystem scans.
     """
     global _CORE_BIN_CACHE, _CORE_BIN_NOT_FOUND
     if _CORE_BIN_NOT_FOUND:
-        raise CoreBridgeUnavailableError("pai-core binary not found (cached lookup failure)")
+        raise CoreBridgeUnavailableError("hugur-core / pai-core binary not found (cached lookup failure)")
 
     if _CORE_BIN_CACHE and os.path.isfile(_CORE_BIN_CACHE) and os.access(_CORE_BIN_CACHE, os.X_OK):
         _verify_pinned_binary_hash(_CORE_BIN_CACHE)
@@ -957,10 +973,10 @@ def find_core_binary() -> str:
 
     root_dir = Path(__file__).resolve().parent.parent
     is_windows = sys.platform == "win32"
-    bin_name = "pai-core.exe" if is_windows else "pai-core"
+    bin_names = ["hugur-core.exe", "pai-core.exe"] if is_windows else ["hugur-core", "pai-core"]
 
     # 1. Explicit path override
-    explicit_bin = os.environ.get("PAI_CORE_BIN")
+    explicit_bin = _env_first("HUGUR_CORE_BIN", "PAI_CORE_BIN")
     if explicit_bin:
         p = Path(explicit_bin).resolve()
         if p.is_file() and os.access(p, os.X_OK):
@@ -974,19 +990,20 @@ def find_core_binary() -> str:
             except Exception as exc:
                 _CORE_BIN_NOT_FOUND = True
                 raise CoreBridgeUnavailableError(
-                    f"Explicit PAI_CORE_BIN='{explicit_bin}' failed validation: {exc}"
+                    f"Explicit HUGUR_CORE_BIN/PAI_CORE_BIN='{explicit_bin}' failed validation: {exc}"
                 ) from exc
         else:
             _CORE_BIN_NOT_FOUND = True
             raise CoreBridgeUnavailableError(
-                f"Configured PAI_CORE_BIN='{explicit_bin}' does not exist or is not executable"
+                f"Configured HUGUR_CORE_BIN/PAI_CORE_BIN='{explicit_bin}' does not exist or is not executable"
             )
 
-    # 2. Repository build locations
-    candidates = [
-        root_dir / "core" / "target" / "release" / bin_name,
-        root_dir / "core" / "target" / "debug" / bin_name,
-    ]
+    # 2. Repository build locations (prefer hugur-core, fallback to pai-core)
+    candidates: List[Path] = []
+    for target_dir in ("release", "debug"):
+        for bname in bin_names:
+            candidates.append(root_dir / "core" / "target" / target_dir / bname)
+
     for c in candidates:
         if c.is_file() and os.access(c, os.X_OK):
             candidate_str = str(c)
@@ -1000,10 +1017,14 @@ def find_core_binary() -> str:
                 logger.debug("Candidate %s failed handshake: %s", candidate_str, e)
                 continue
 
-    # 3. System PATH lookup (opt-in only via PAI_CORE_ALLOW_PATH=1)
-    allow_path = os.environ.get("PAI_CORE_ALLOW_PATH", "0").lower() in ("1", "true", "yes")
+    # 3. System PATH lookup (opt-in only via HUGUR_CORE_ALLOW_PATH=1 or PAI_CORE_ALLOW_PATH=1)
+    allow_path = (_env_first("HUGUR_CORE_ALLOW_PATH", "PAI_CORE_ALLOW_PATH", "0") or "0").lower() in ("1", "true", "yes")
     if allow_path:
-        on_path = shutil.which("pai-core") or (shutil.which(bin_name) if is_windows else None)
+        on_path = None
+        for bname in bin_names:
+            on_path = shutil.which(bname.replace(".exe", "")) or (shutil.which(bname) if is_windows else None)
+            if on_path:
+                break
         if on_path and os.access(on_path, os.X_OK):
             _verify_pinned_binary_hash(on_path)
             try:
@@ -1016,7 +1037,7 @@ def find_core_binary() -> str:
 
     _CORE_BIN_NOT_FOUND = True
     msg = (
-        f"Could not find compatible '{bin_name}' binary in repository core/target/{{release,debug}}"
+        f"Could not find compatible '{bin_names[0]}' or '{bin_names[1]}' binary in repository core/target/{{release,debug}}"
         f"{' or on PATH' if allow_path else ''}. "
         "Run `cargo build --release --manifest-path core/Cargo.toml` on this platform first."
     )

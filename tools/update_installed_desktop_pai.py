@@ -10,21 +10,24 @@ def update_pai_installation():
     if not local_app_raw:
         print("[ERROR] LOCALAPPDATA is not set.")
         return False
-    target_pai = Path(local_app_raw) / "Programs" / "PAI"
+    target_pai = Path(local_app_raw) / "Programs" / "HUGUR"
+    if not target_pai.is_dir():
+        target_pai = Path(local_app_raw) / "Programs" / "PAI"
     
     if not target_pai.is_dir():
         print(f"[ERROR] Target directory not found: {target_pai}")
         return False
 
-    print(f"[+] Found installed PAI at: {target_pai}")
+    print(f"[+] Found installed HUGUR/PAI at: {target_pai}")
     
-    # 0. Terminate running PAI desktop and bridge server processes so files can be replaced
-    print("[+] Ensuring old PAI Studio and bridge server processes are stopped...")
+    # 0. Terminate running desktop and bridge server processes so files can be replaced
+    print("[+] Ensuring old HUGUR Studio and bridge server processes are stopped...")
     if sys.platform == "win32":
         try:
             import subprocess
             import time
             flags = 0x08000000  # CREATE_NO_WINDOW
+            subprocess.run("taskkill /F /IM hugur-desktop.exe", shell=True, creationflags=flags, capture_output=True)
             subprocess.run("taskkill /F /IM pai-desktop.exe", shell=True, creationflags=flags, capture_output=True)
             out = subprocess.check_output("netstat -ano -p tcp", shell=True, creationflags=flags, text=True)
             pids = set()
@@ -44,21 +47,23 @@ def update_pai_installation():
             print(f"[WARN] Could not stop running PAI processes: {e}")
 
     # 1. Update native binary
-    release_exe = repo_root / "desktop" / "src-tauri" / "target" / "release" / "pai-desktop.exe"
+    release_exe = repo_root / "desktop" / "src-tauri" / "target" / "release" / "hugur-desktop.exe"
+    if not release_exe.is_file():
+        release_exe = repo_root / "desktop" / "src-tauri" / "target" / "release" / "pai-desktop.exe"
     if release_exe.is_file():
-        dest_exe = target_pai / "pai-desktop.exe"
-        try:
-            shutil.copy2(release_exe, dest_exe)
-            print(f"[OK] Updated native binary: {dest_exe} ({release_exe.stat().st_size} bytes)")
-        except Exception as e:
-            print(f"[WARN] Could not copy {dest_exe}: {e}")
-            
-        repo_desktop_exe = repo_root / "desktop" / "pai-desktop.exe"
-        try:
-            shutil.copy2(release_exe, repo_desktop_exe)
-            print(f"[OK] Updated repo desktop binary: {repo_desktop_exe}")
-        except Exception as e:
-            print(f"[WARN] Could not copy {repo_desktop_exe}: {e}")
+        for exe_name in ("hugur-desktop.exe", "pai-desktop.exe"):
+            dest_exe = target_pai / exe_name
+            try:
+                shutil.copy2(release_exe, dest_exe)
+                print(f"[OK] Updated native binary: {dest_exe} ({release_exe.stat().st_size} bytes)")
+            except Exception as e:
+                print(f"[WARN] Could not copy {dest_exe}: {e}")
+            repo_desktop_exe = repo_root / "desktop" / exe_name
+            try:
+                shutil.copy2(release_exe, repo_desktop_exe)
+                print(f"[OK] Updated repo desktop binary: {repo_desktop_exe}")
+            except Exception as e:
+                print(f"[WARN] Could not copy {repo_desktop_exe}: {e}")
 
     # 2. Update UI files across canonical locations
     ui_src = repo_root / "desktop" / "ui"

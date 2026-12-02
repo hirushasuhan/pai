@@ -57,40 +57,45 @@ CANONICAL_SLASH_COMMANDS = {
     "route",
 }
 
-PAI_ASCII_LOGO = (
-    r"  ____   _    ___ " + "\n"
-    r" |  _ \ / \  |_ _|" + "\n"
-    r" | |_) / _ \  | | " + "\n"
-    r" |  __/ ___ \ | | " + "\n"
-    r" |_| /_/   \_\___|"
+HUGUR_ASCII_LOGO = (
+    r"  _   _ _   _  ____ _   _ ____  " + "\n"
+    r" | | | | | | |/ ___| | | |  _ \ " + "\n"
+    r" | |_| | | | | |  _| | | | |_) |" + "\n"
+    r" |  _  | |_| | |_| | |_| |  _ < " + "\n"
+    r" |_| |_|\___/ \____|\___/|_| \_\\"
 )
 
-PAI_UNICODE_BLOCK_LOGO = [
-    "█▀█ ▄▀█ █",
-    "█▀▀ █▀█ █",
-    "▀   ▀ ▀ ▀",
+HUGUR_UNICODE_BLOCK_LOGO = [
+    "█ █ █ █ █▀▀ █ █ █▀█",
+    "█▀█ █ █ █ █ █ █ █▀▄",
+    "▀ ▀ ▀▀▀ ▀▀▀ ▀▀▀ ▀ ▀",
 ]
 
-PAI_ASCII_FALLBACK_LOGO = [
-    r" ___  _  ___",
-    r"| _ \/_\  | ",
-    r"|_|  / \ _|_",
+HUGUR_ASCII_FALLBACK_LOGO = [
+    r"_  _ _  _ ____ _  _ ____",
+    r"|__| |  | | __ |  | |__/",
+    r"|  | |__| |__] |__| |  \\",
 ]
+
+# Legacy constant aliases preserved for backwards compatibility
+PAI_ASCII_LOGO = HUGUR_ASCII_LOGO
+PAI_UNICODE_BLOCK_LOGO = HUGUR_UNICODE_BLOCK_LOGO
+PAI_ASCII_FALLBACK_LOGO = HUGUR_ASCII_FALLBACK_LOGO
 
 DEVELOPER_CREDIT = "Developed by Hirusha Suhan"
 
 SHELL_BANNER = (
     "{logo}\n"
-    "Personal Agentic AI (PAI) Interactive Shell\n"
+    "HUGUR AI Interactive Shell\n"
     "{developer_credit}\n"
     "Model: {model_name} | Endpoint: {endpoint}\n"
-    "Note: PAI gives the model your computer's date and time. It has no web access and its knowledge ends at a training cut-off.\n"
+    "Note: HUGUR AI gives the model your computer's date and time. It has no web access and its knowledge ends at a training cut-off.\n"
     "Mode: Stateless (each line is evaluated independently without prior conversation memory).\n"
     "Type /help for available commands or /exit to quit.\n"
 )
 
 SHELL_HELP = (
-    "Personal Agentic AI (PAI) Interactive Shell Commands:\n"
+    "HUGUR AI Interactive Shell Commands:\n"
     "  /chat <prompt>      Chat with the assistant (or enter prompt directly without slash)\n"
     "  /code <prompt>      Generate and verify Python code against sandbox tests\n"
     "  /team [status|prompt] Run autonomous Multi-Model Developer Team (PM, Senior Dev, Specialist Dev, QA)\n"
@@ -106,7 +111,7 @@ SHELL_HELP = (
     "  /web <query>        Search live web knowledge and online resources\n"
     "  /internet [on|off]  Check or toggle real-time internet access state\n"
     "  /factcheck [on|off] Automated fact-checking & live web grounding engine\n"
-    "  /desktop            Launch PAI Studio native desktop application\n"
+    "  /desktop            Launch HUGUR Studio native desktop application\n"
     "  /api [status|set]   Configure 3rd-party Cloud AI providers (Gemini, OpenAI, Groq, DeepSeek)\n"
     "  /mail [to/topic]    Draft an email and open browser compose with To, Subject & Body\n"
     "  /whatsapp [who/msg] Open WhatsApp desktop app or pre-fill message to contact/phone\n"
@@ -115,7 +120,7 @@ SHELL_HELP = (
     "  /graphql <query>    Execute GraphQL operation or inspect schema via introspection\n"
     "  /skills             List all learned and active agent skills\n"
     "  /skill <name>       View details and prompt guidance for a specific skill\n"
-    "  /learn <name> <doc> Teach PAI a new skill to automatically apply in future tasks\n"
+    "  /learn <name> <doc> Teach HUGUR AI a new skill to automatically apply in future tasks\n"
     "  /model [name]       View available models or switch active resident model on the fly\n"
     "  /analyze <path>     Analyze codebase architecture, dependencies, and risks\n"
     "  /docs <path>        Search and synthesize local documentation (.txt, .md, .csv)\n"
@@ -411,19 +416,19 @@ def get_shell_logo_lines(color_enabled: bool = False, stream=sys.stdout) -> List
     use_blocks = can_encode_blocks(stream)
     lines: List[str] = []
     if use_blocks:
-        for row in PAI_UNICODE_BLOCK_LOGO:
-            p = row[0:4]
-            a = row[4:8]
-            i = row[8:]
+        for row in HUGUR_UNICODE_BLOCK_LOGO:
+            p = row[0:7]
+            a = row[7:13]
+            i = row[13:]
             if color_enabled:
                 lines.append(f"{BRIGHT_CYAN}{p}{RESET}{BRIGHT_BLUE}{a}{RESET}{BRIGHT_MAGENTA}{i}{RESET}")
             else:
                 lines.append(f"{p}{a}{i}")
     else:
-        for row in PAI_ASCII_FALLBACK_LOGO:
-            p = row[0:5]
-            a = row[5:9]
-            i = row[9:]
+        for row in HUGUR_ASCII_FALLBACK_LOGO:
+            p = row[0:8]
+            a = row[8:16]
+            i = row[16:]
             if color_enabled:
                 lines.append(f"{BRIGHT_CYAN}{p}{RESET}{BRIGHT_BLUE}{a}{RESET}{BRIGHT_MAGENTA}{i}{RESET}")
             else:
@@ -3201,9 +3206,9 @@ def get_shell_banner(
     info_line = get_shell_info_line(cols, color_enabled=color_enabled, install_root=install_root)
     sep_line = get_shell_separator_line(cols, color_enabled=color_enabled, stream=stream)
 
-    logo_text = colorize(PAI_ASCII_LOGO, BRIGHT_CYAN, color_enabled)
+    logo_text = colorize(HUGUR_ASCII_LOGO, BRIGHT_CYAN, color_enabled)
     dev_text = colorize(DEVELOPER_CREDIT, DIM, color_enabled)
-    title_text = colorize("Personal Agentic AI (PAI) Interactive Shell", BOLD, color_enabled)
+    title_text = colorize("HUGUR AI Interactive Shell", BOLD, color_enabled)
     hint_text = colorize("Type /help for available commands or /exit to quit.", DIM, color_enabled)
 
     return (
@@ -3213,7 +3218,7 @@ def get_shell_banner(
         f"{info_line}\n"
         f"{sep_line}\n"
         f"Model: {model_name} | Endpoint: {endpoint}\n"
-        "Note: PAI gives the model your computer's date and time. It has no web access and its knowledge ends at a training cut-off.\n"
+        "Note: HUGUR AI gives the model your computer's date and time. It has no web access and its knowledge ends at a training cut-off.\n"
         "Mode: Stateless (each line is evaluated independently without prior conversation memory).\n"
         f"{hint_text}\n"
     )

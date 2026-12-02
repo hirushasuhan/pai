@@ -1,6 +1,10 @@
-# Personal Agentic AI (PAI)
+# HUGUR AI (formerly Personal Agentic AI / PAI)
 
-> **A Hardware-Aware, Privacy-Focused Personal Agentic AI Workstation**
+> **A Hardware-Aware, Privacy-Focused Local Agentic AI Workstation**
+
+<p align="left">
+  <img src="public/hugur-logo-512.png" alt="HUGUR AI Logo" width="84" />
+</p>
 
 **Status (2026-11-28):**
 - **Release v1.5.1-beta.1 (Memory Optimizer, Local Sidecars, Keyless FLUX Fallback & MCP Hub):** Introduced active memory pressure monitoring and working set trimming via Win32 `EmptyWorkingSet`, isolated local inference sidecars (`llama-server`, `sd-cli`) on loopback `127.0.0.1:11435` with Gate 1 and Gate 3 admission controls, keyless FLUX fallback with PNG/JPEG magic byte verification, and multi-agent Model Context Protocol (MCP) hub with DPAPI credential encryption.
@@ -18,11 +22,11 @@ See [Roadmap](docs/ROADMAP.md) · [Packaging Spec](docs/PACKAGING_SPEC.md) · [R
 
 ## Executive Summary
 
-**Personal Agentic AI (PAI)** is a high-efficiency personal intelligence system and desktop workstation built from first principles. Designed around an **Agentic Reasoning Core**, PAI runs locally on user hardware with adaptive resource awareness, executing tasks autonomously while keeping user data private and protected.
+**HUGUR AI** (named after the Icelandic word *Hugur*, meaning *mind / thought*; formerly **Personal Agentic AI / PAI**) is a local-first personal intelligence system and desktop workstation built from first principles. Designed around an **Agentic Reasoning Core**, HUGUR AI runs on user hardware with adaptive resource awareness, executing tasks while keeping user data private and protected, with backwards-compatible fallbacks for existing `pai` CLI commands, `~/.pai` state directories, and `pai-core` / `pai-desktop` binaries.
 
-The system is developed across a synergistic three-tier architecture:
-1. **Desktop Shell (`desktop/`, `pai-desktop.exe`)**: Ultra-lightweight native Windows desktop application built with Tauri 2.0 (Rust) and a local Python bridge daemon on `127.0.0.1`.
-2. **Policy Core (`core/`, `pai-core`)**: High-performance, memory-safe Rust policy core enforcing resource tiers, URL validation, cryptographic verify-loop grading, and secret scanning.
+The system is developed across a three-tier architecture:
+1. **Desktop Shell (`desktop/`, `hugur-desktop.exe` / `pai-desktop.exe`)**: Native Windows desktop application (**HUGUR Studio**) built with Tauri 2.0 (Rust) and a local Python bridge daemon on `127.0.0.1`.
+2. **Policy Core (`core/`, `hugur-core` / `pai-core`)**: Memory-safe Rust policy core enforcing resource tiers, URL validation, cryptographic verify-loop grading, and secret scanning.
 3. **Execution & Research Engine (`research/`)**: Dynamic agentic tool workflows, model routing, hardware telemetry probes, sandboxed verification loops, deep reasoning, and Model Context Protocol (MCP) integrations.
 
 ---
@@ -31,7 +35,7 @@ The system is developed across a synergistic three-tier architecture:
 
 ```text
 +-------------------------------------------------------------------------+
-|                       Personal Agentic AI System                        |
+|                            HUGUR AI System                              |
 +-------------------------------------------------------------------------+
 |  1. Local-First Agentic Workstation (Tauri 2.0 + Python Bridge)         |
 |     - Native standalone desktop application (Clean Light & Dark themes) |
@@ -65,26 +69,26 @@ The system is developed across a synergistic three-tier architecture:
 
 ---
 
-## Quickstart: Developer CLI (`pai`)
+## Quickstart: Developer CLI (`hugur` / `pai`)
 
 If you are developing or running from a git checkout on Windows:
 
 ```powershell
-# 1. One-click setup: registers repository 'bin' in your User PATH (PowerShell/cmd.exe)
+# 1. One-click setup: registers repository root in your User PATH (PowerShell/cmd.exe)
 .\install.bat
 
-# 2. In any new terminal, run 'pai' commands directly:
-pai doctor --skip-smoke                  # System diagnosis, Rust bridge handshake & telemetry status
-pai analyze <folder>                     # Read-only structural, secret, and policy analysis of a codebase
-pai chat "Explain Rust ownership"        # Local assistant chat routed through Ollama
-pai docs <file.md|txt|csv>               # Local document exploration and factual question answering
-pai code "Write a binary search in py"   # Sandboxed code synthesis with automated test verification gate
-pai forecast --series <data.csv>         # Local time-series analysis and forecasting
+# 2. In any new terminal, run 'hugur' commands directly (legacy 'pai' alias also supported):
+hugur doctor --skip-smoke                  # System diagnosis, Rust bridge handshake & telemetry status
+hugur analyze <folder>                     # Read-only structural, secret, and policy analysis of a codebase
+hugur chat "Explain Rust ownership"        # Local assistant chat routed through Ollama
+hugur docs <file.md|txt|csv>               # Local document exploration and factual question answering
+hugur code "Write a binary search in py"   # Sandboxed code synthesis with automated test verification gate
+hugur forecast --series <data.csv>         # Local time-series analysis and forecasting
 ```
 
-Alternatively, invoke `pai.cmd` from the repository root:
+Alternatively, invoke `hugur.cmd` (or `pai.cmd`) from the repository root:
 ```powershell
-.\pai.cmd doctor --skip-smoke
+.\hugur.cmd doctor --skip-smoke
 ```
 
 ---
@@ -139,7 +143,7 @@ CI also runs `cargo fmt --check`, `cargo clippy -D warnings`, a vector drift che
 
 ### Models and Local Inference
 
-The core repository does **not** bundle model weights. Real inference requires a locally served open-weights model reached over loopback (e.g. via Ollama on `http://127.0.0.1:11434`). The `pai` local assistant routes commands to local models based on host RAM and hardware limits (ADR-008, ADR-010).
+The core repository does **not** bundle model weights. Real inference requires a locally served open-weights model reached over loopback (e.g. via Ollama on `http://127.0.0.1:11434`). The `hugur` / `pai` local assistant routes commands to local models based on host RAM and hardware limits (ADR-008, ADR-010).
 
 ---
 
@@ -148,7 +152,7 @@ The core repository does **not** bundle model weights. Real inference requires a
 The packaging and distribution subsystem ([ADR-013](docs/adr/ADR-013-installer-and-distribution.md), [PACKAGING_SPEC.md](docs/PACKAGING_SPEC.md)) delivers standalone native executables, installers, and automated background update workflows:
 
 - **Windows Desktop Workstation (`v1.2.0` – `v1.5.1`):**
-  - **Standalone Application:** `pai-desktop.exe` (Tauri 2.0 + Rust shell embedding modern webview frontend and headless Python bridge server).
+  - **Standalone Application:** `hugur-desktop.exe` (with `pai-desktop.exe` compatibility alias; Tauri 2.0 + Rust shell for **HUGUR Studio**).
   - **Installer:** `PAI-Setup-<version>-x64.exe` (per-user Inno Setup installer, no administrator privileges required).
   - **Prerequisites & Model Management:** Automatic detection and guided configuration of local Ollama server and sidecar runtimes (`llama-server`, `sd-cli`).
   - **Hardware-Aware Model Selection:** Dynamically recommends verified open-weights models matching host RAM, VRAM, and storage headroom.
@@ -160,16 +164,17 @@ The packaging and distribution subsystem ([ADR-013](docs/adr/ADR-013-installer-a
 ## Repository Structure
 
 ```tree
-pai/
+HUGUR/
 │
 ├── README.md
 ├── CHANGELOG.md                  # Detailed release and feature history
-├── pai.cmd                       # Root developer CLI launcher
+├── hugur.cmd                     # Primary HUGUR AI CLI launcher
+├── pai.cmd                       # Legacy CLI compatibility launcher
 ├── install.bat                   # One-click developer PATH registration
 │
 ├── desktop/                      # Native desktop workstation (Tauri 2.0 + Rust)
-│   ├── src-tauri/                # Tauri backend (pai-desktop.exe)
-│   ├── ui/                       # Frontend application assets (HTML/CSS/JS)
+│   ├── src-tauri/                # Tauri backend (hugur-desktop.exe / com.hugur.studio)
+│   ├── ui/                       # HUGUR Studio frontend assets (HTML/CSS/JS + hugur-logo-512.png)
 │   ├── bridge_server.py          # Local loopback HTTP bridge (127.0.0.1)
 │   ├── apply_pending_update.py   # Atomic background update applicator
 │   └── bin/                      # Native helper tools (pai_folder_picker.cs, pai_ui_agent.cs)
@@ -197,15 +202,16 @@ pai/
 │   ├── evidence/                 # Recorded gate evidence (sandbox smoke test, telemetry logs)
 │   └── adr/                      # Architecture Decision Records 001-014
 │
-├── core/                         # Rust core (pai-core binary, default-on policy bridge)
+├── core/                         # Rust core (hugur-core + pai-core binaries, default-on policy bridge)
 │   ├── Cargo.toml
 │   └── src/                      # Memory-safe tier, URL, secret, verify-loop, and release policies
 │
 ├── hardware/                     # Hardware telemetry charter (Phase 2 probe plan)
 │
 ├── research/                     # Python reference implementation & testbeds
+│   ├── hugur.py                  # HUGUR CLI wrapper forwarding to pai.main(..., prog="hugur")
 │   ├── pai.py                    # Unified CLI command router (doctor, analyze, chat, etc.)
-│   ├── pai_core_bridge.py        # IPC bridge to Rust pai-core with graceful fallback
+│   ├── pai_core_bridge.py        # IPC bridge to Rust hugur-core / pai-core with graceful fallback
 │   ├── deep_reasoning.py         # Tree-of-thought exploration and reflection loops
 │   ├── cowork.py                 # Multi-step task execution and stuck-recovery watchdog
 │   ├── memory_optimizer.py       # Hardware-aware memory pressure and working set management
@@ -248,5 +254,5 @@ pai/
 ## Terms of Use & Licensing
 
 - **License & Terms Status:** The licensing approach and acceptable-use terms are specified in [PACKAGING_SPEC.md §3](docs/PACKAGING_SPEC.md#3-agreement-and-acceptable-use-notice) (Decision D8, open proposal awaiting legal review).
-- **Acceptable Use Notice:** PAI must not be used to break the law, harm or deceive other people, attack or gain unauthorised access to systems or data, create or spread malware, infringe the rights of others, or for any other wrongful purpose. Users are responsible for their use and outputs.
-- **Developer Credit:** Personal Agentic AI (PAI) was originated and developed by **Hirusha Suhan** ([@hirushasuhan](https://github.com/hirushasuhan)).
+- **Acceptable Use Notice:** HUGUR AI (PAI) must not be used to break the law, harm or deceive other people, attack or gain unauthorised access to systems or data, create or spread malware, infringe the rights of others, or for any other wrongful purpose. Users are responsible for their use and outputs.
+- **Developer Credit:** HUGUR AI (formerly Personal Agentic AI / PAI) was originated and developed by **Hirusha Suhan** ([@hirushasuhan](https://github.com/hirushasuhan)).

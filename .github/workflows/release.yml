@@ -60,14 +60,14 @@ jobs:
           if event_name == 'workflow_dispatch':
               ver = '${{ github.event.inputs.version }}'.strip().lstrip('vV')
               chan = '${{ github.event.inputs.channel }}'.strip()
-              title = '${{ github.event.inputs.release_title }}'.strip() or f'Personal Agentic AI v{ver}'
-              notes = '''${{ github.event.inputs.release_notes }}'''.strip() or f'Automated release of Personal Agentic AI (PAI) v{ver}.'
+              title = '${{ github.event.inputs.release_title }}'.strip() or f'HUGUR AI v{ver}'
+              notes = '''${{ github.event.inputs.release_notes }}'''.strip() or f'Automated release of HUGUR AI (formerly PAI) v{ver}.'
           else:
               tag = '${{ github.ref_name }}'.strip()
               ver = tag.lstrip('vV')
               chan = 'beta' if re.search(r'(beta|rc|preview|alpha)', ver, re.I) else 'stable'
-              title = f'Personal Agentic AI v{ver}'
-              notes = f'Automated release of Personal Agentic AI (PAI) v{ver}.'
+              title = f'HUGUR AI v{ver}'
+              notes = f'Automated release of HUGUR AI (formerly PAI) v{ver}.'
           is_pre = 'true' if (chan == 'beta' or bool(re.search(r'(beta|rc|preview|alpha)', ver, re.I))) else 'false'
           gh_out = os.environ.get('GITHUB_OUTPUT')
           if gh_out:

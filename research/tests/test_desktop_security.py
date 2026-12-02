@@ -113,7 +113,7 @@ class TestBridgeTokenAuthAndNetworkSecurity(unittest.TestCase):
         with urllib.request.urlopen(req, timeout=5) as resp:
             self.assertEqual(resp.status, 200)
             content = resp.read().decode("utf-8")
-            self.assertIn("PAI Studio", content)
+            self.assertIn("HUGUR Studio", content)
 
     def test_mismatched_host_header_rejected_with_403(self):
         req = urllib.request.Request(
@@ -287,6 +287,114 @@ class TestUpdaterSecurity(unittest.TestCase):
             }), encoding="utf-8")
             with patch.dict(os.environ, {"LOCALAPPDATA": td}):
                 self.assertFalse(check_and_apply_pending())
+
+    def test_update_manager_project_hugur_default_and_url_ssrf_guard(self):
+        self.assertEqual(bridge_server.GITHUB_REPO_OWNER, "hirushasuhan")
+        self.assertEqual(bridge_server.GITHUB_REPO_NAME, "Project-HUGUR")
+        mgr = bridge_server.PAIUpdateManager()
+        self.assertEqual(mgr.owner, "hirushasuhan")
+        self.assertEqual(mgr.repo, "Project-HUGUR")
+
+        # Negative control 1: path/injection characters in owner/repo fail closed before network I/O
+        bad_mgr = bridge_server.PAIUpdateManager(owner="../evil", repo="repo?x=1")
+        res = bad_mgr.check_for_updates("beta")
+        self.assertFalse(res["success"])
+        self.assertIn("Blocked invalid GitHub repository", res["error"])
+
+        # Negative control 2: SSRF download URL (cloud metadata IP) fails closed via net_guard
+        ssrf_mgr = bridge_server.PAIUpdateManager()
+        dl_res = ssrf_mgr.start_download(
+            target_version="9.9.9",
+            download_url="http://169.254.169.254/latest/meta-data/update.zip",
+        )
+        self.assertTrue(dl_res["success"])
+        ssrf_mgr._download_thread.join(timeout=3.0)
+        self.assertEqual(ssrf_mgr.download_state["status"], "error")
+        self.assertIn("Blocked unsafe update URL", ssrf_mgr.download_state["error_message"])
+
+    def test_update_flow_download_stage_and_apply_to_hugur_dir(self):
+        import hashlib
+        import zipfile
+        from http.server import BaseHTTPRequestHandler
+        from desktop.apply_pending_update import check_and_apply_pending
+
+        with tempfile.TemporaryDirectory() as td:
+            hugur_dir = Path(td) / "Programs" / "HUGUR"
+            (hugur_dir / "ui").mkdir(parents=True, exist_ok=True)
+            (hugur_dir / "desktop" / "ui").mkdir(parents=True, exist_ok=True)
+            (hugur_dir / "ui" / "VERSION").write_text("1.5.1-beta.2", encoding="utf-8")
+            (hugur_dir / "VERSION").write_text("1.5.1-beta.2", encoding="utf-8")
+
+            pkg_bytes_path = Path(td) / "pai-payload-1.5.2-win-x64.zip"
+            with zipfile.ZipFile(pkg_bytes_path, "w", zipfile.ZIP_DEFLATED) as zf:
+                zf.writestr("ui/index.html", "<html>HUGUR Studio v1.5.2</html>")
+                zf.writestr("ui/VERSION", "1.5.2")
+                zf.writestr("ui/assets/hugur-logo-512.png", b"\x89PNG\r\n\x1a\nfake")
+            pkg_bytes = pkg_bytes_path.read_bytes()
+            pkg_sha = hashlib.sha256(pkg_bytes).hexdigest()
+
+            manifest_bytes = json.dumps({
+                "format": 1,
+                "product": "pai-desktop",
+                "version": "1.5.2",
+                "files": {
+                    "pai-payload-1.5.2-win-x64.zip": {"sha256": pkg_sha, "size": len(pkg_bytes)}
+                },
+            }).encode("utf-8")
+
+            class _MockUpdateHandler(BaseHTTPRequestHandler):
+                def do_GET(self):
+                    if self.path == "/manifest.json":
+                        self.send_response(200)
+                        self.send_header("Content-Type", "application/json")
+                        self.send_header("Content-Length", str(len(manifest_bytes)))
+                        self.end_headers()
+                        self.wfile.write(manifest_bytes)
+                    elif self.path == "/pai-payload-1.5.2-win-x64.zip":
+                        self.send_response(200)
+                        self.send_header("Content-Type", "application/zip")
+                        self.send_header("Content-Length", str(len(pkg_bytes)))
+                        self.end_headers()
+                        self.wfile.write(pkg_bytes)
+                    else:
+                        self.send_response(404)
+                        self.end_headers()
+
+                def log_message(self, format, *args):
+                    pass
+
+            srv = ThreadingHTTPServer(("127.0.0.1", 0), _MockUpdateHandler)
+            port = srv.server_address[1]
+            t = threading.Thread(target=srv.serve_forever, daemon=True)
+            t.start()
+            try:
+                mgr = bridge_server.PAIUpdateManager(current_version="1.5.1-beta.2")
+                res = mgr.start_download(
+                    target_version="1.5.2",
+                    download_url=f"http://127.0.0.1:{port}/pai-payload-1.5.2-win-x64.zip",
+                    manifest_url=f"http://127.0.0.1:{port}/manifest.json",
+                )
+                self.assertTrue(res["success"])
+                mgr._download_thread.join(timeout=5.0)
+                self.assertEqual(mgr.download_state["status"], "ready")
+                self.assertEqual(mgr.download_state["expected_sha256"], pkg_sha)
+
+                with patch.dict(os.environ, {"LOCALAPPDATA": td}), \
+                     patch.object(bridge_server.subprocess, "Popen") as mock_popen:
+                    apply_res = mgr.apply_update()
+                    self.assertTrue(apply_res["success"])
+                    self.assertIn("HUGUR Studio", apply_res["message"])
+                    self.assertTrue((hugur_dir / "pending_update.json").is_file())
+                    self.assertTrue(mock_popen.called)
+
+                    applied = check_and_apply_pending()
+                    self.assertTrue(applied)
+                    self.assertEqual((hugur_dir / "VERSION").read_text(encoding="utf-8").strip(), "1.5.2")
+                    self.assertEqual((hugur_dir / "ui" / "VERSION").read_text(encoding="utf-8").strip(), "1.5.2")
+                    self.assertTrue((hugur_dir / "desktop" / "ui" / "assets" / "hugur-logo-512.png").is_file())
+            finally:
+                srv.shutdown()
+                srv.server_close()
 
 
 class TestUIAndCSPSecurity(unittest.TestCase):

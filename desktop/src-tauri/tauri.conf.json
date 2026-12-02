@@ -1,8 +1,8 @@
 {
   "$schema": "https://raw.githubusercontent.com/tauri-apps/tauri/dev/crates/tauri-config-schema/schema.json",
-  "productName": "PAI Studio",
-  "version": "1.5.1-beta.2",
-  "identifier": "com.pai.studio",
+  "productName": "HUGUR Studio",
+  "version": "1.5.2-beta.1",
+  "identifier": "com.hugur.studio",
   "build": {
     "beforeDevCommand": "",
     "beforeBuildCommand": "",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "PAI Studio",
+        "title": "HUGUR Studio",
         "width": 1280,
         "height": 840,
         "minWidth": 380,

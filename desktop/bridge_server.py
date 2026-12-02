@@ -1,7 +1,7 @@
-"""PAI Desktop Application Local Loopback API Bridge Server.
+"""HUGUR Desktop Application Local Loopback API Bridge Server.
 
 Binds strictly to 127.0.0.1:8765 (Threat T21 Compliant) and exposes
-high-speed endpoints for the PAI Studio Desktop UI:
+high-speed endpoints for the HUGUR Studio Desktop UI:
   - Streaming Chat & Reasoning (<think> blocks)
   - 3rd-Party Cloud AI Configuration & Masked Status
   - Local AI Model Downloader & Manager (Ollama /api/pull, /api/tags)
@@ -344,10 +344,11 @@ def _build_desktop_model_callbacks(active_model: str):
     return _local_plan, None, "none", ""
 
 HOST = "127.0.0.1"
-PORT = int(os.environ.get("PAI_BRIDGE_PORT", "8765"))
+PORT = int(os.environ.get("HUGUR_BRIDGE_PORT") or os.environ.get("PAI_BRIDGE_PORT", "8765"))
 
 # --- FINDING-01: Per-launch bridge token for all /api/* routes ---
-PAI_BRIDGE_TOKEN: str = os.environ.get("PAI_BRIDGE_TOKEN", "") or secrets.token_urlsafe(32)
+PAI_BRIDGE_TOKEN: str = os.environ.get("HUGUR_BRIDGE_TOKEN") or os.environ.get("PAI_BRIDGE_TOKEN", "") or secrets.token_urlsafe(32)
+HUGUR_BRIDGE_TOKEN: str = PAI_BRIDGE_TOKEN
 _MAX_REQUEST_BODY = 16 * 1024 * 1024  # 16 MiB (FINDING-12)
 _MAX_DECOMPRESSED_ARCHIVE_BYTES = 10 * 1024 * 1024  # 10 MiB limit for zip/docx/xlsx (FINDING-12)
 
@@ -2396,7 +2397,7 @@ def run_local_model_fusion(
 # -------------------------------------------------------------------------
 # Software Update Management Subsystem (ADR-005, TUF-Lite, GitHub Releases)
 # -------------------------------------------------------------------------
-PAI_CURRENT_VERSION = "1.5.1-beta.2"
+PAI_CURRENT_VERSION = "1.5.2-beta.1"
 try:
     _curr_dir = Path(__file__).resolve().parent
     _v_candidates = [
@@ -2419,7 +2420,7 @@ try:
 except Exception:
     pass
 GITHUB_REPO_OWNER = "hirushasuhan"
-GITHUB_REPO_NAME = "pai"
+GITHUB_REPO_NAME = "Project-HUGUR"
 
 
 def _parse_semver_tuple(v: str) -> Tuple[int, int, int, str]:
@@ -2449,8 +2450,9 @@ def get_pai_version() -> str:
     candidates = [curr_dir / "ui" / "VERSION", curr_dir / "VERSION"]
     local_app = os.environ.get("LOCALAPPDATA", "").strip()
     if local_app:
-        installed_root = Path(local_app) / "Programs" / "PAI"
-        candidates.extend([installed_root / "ui" / "VERSION", installed_root / "VERSION"])
+        for prog_name in ("HUGUR", "PAI"):
+            installed_root = Path(local_app) / "Programs" / prog_name
+            candidates.extend([installed_root / "ui" / "VERSION", installed_root / "VERSION"])
     for base_v in candidates:
         if base_v.is_file():
             try:
@@ -2467,8 +2469,8 @@ class PAIUpdateManager:
 
     def __init__(self, current_version: str = PAI_CURRENT_VERSION, owner: str = GITHUB_REPO_OWNER, repo: str = GITHUB_REPO_NAME):
         self.current_version = get_pai_version()
-        self.owner = os.environ.get("PAI_GITHUB_OWNER", owner)
-        self.repo = os.environ.get("PAI_GITHUB_REPO", repo)
+        self.owner = os.environ.get("HUGUR_GITHUB_OWNER") or os.environ.get("PAI_GITHUB_OWNER", owner)
+        self.repo = os.environ.get("HUGUR_GITHUB_REPO") or os.environ.get("PAI_GITHUB_REPO", repo)
         self.lock = threading.Lock()
         self.last_checked_time: Optional[float] = None
         self.cached_update_info: Optional[Dict[str, Any]] = None
@@ -2519,9 +2521,33 @@ class PAIUpdateManager:
             self.download_state["status"] = "checking"
             self.last_checked_time = time.time()
 
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+", str(self.owner or "")) or not re.fullmatch(r"[A-Za-z0-9_.-]+", str(self.repo or "")):
+            with self.lock:
+                self.download_state["status"] = "idle"
+            return {
+                "success": False,
+                "current_version": self.current_version,
+                "error": "Blocked invalid GitHub repository owner or name.",
+                "last_checked": time.strftime("%Y-%m-%d %H:%M:%S"),
+            }
         url = f"https://api.github.com/repos/{self.owner}/{self.repo}/releases"
+        try:
+            try:
+                from research.net_guard import validate_url as _ng_validate_url
+            except ImportError:
+                from net_guard import validate_url as _ng_validate_url
+            _ng_validate_url(url)
+        except Exception as url_err:
+            with self.lock:
+                self.download_state["status"] = "idle"
+            return {
+                "success": False,
+                "current_version": self.current_version,
+                "error": f"Blocked unsafe update API URL: {url_err}",
+                "last_checked": time.strftime("%Y-%m-%d %H:%M:%S"),
+            }
         headers = {
-            "User-Agent": f"PAI-Studio-Updater/{self.current_version}",
+            "User-Agent": f"HUGUR-Studio-Updater/{self.current_version}",
             "Accept": "application/vnd.github.v3+json",
         }
 
@@ -2574,9 +2600,9 @@ class PAIUpdateManager:
                 "latest_version": self.current_version,
                 "update_available": False,
                 "channel": channel,
-                "release_name": f"PAI Studio v{self.current_version}",
-                "release_notes": f"PAI Studio v{self.current_version} is running the latest verified release on the {channel} channel.",
-                "message": f"PAI Studio v{self.current_version} is up to date. No remote releases found.",
+                "release_name": f"HUGUR Studio v{self.current_version}",
+                "release_notes": f"HUGUR Studio v{self.current_version} is running the latest verified release on the {channel} channel.",
+                "message": f"HUGUR Studio v{self.current_version} is up to date. No remote releases found.",
                 "last_checked": time.strftime("%Y-%m-%d %H:%M:%S"),
                 "releases_count": 0,
             }
@@ -2602,9 +2628,9 @@ class PAIUpdateManager:
                 "latest_version": self.current_version,
                 "update_available": False,
                 "channel": channel,
-                "release_name": f"PAI Studio v{self.current_version}",
-                "release_notes": f"PAI Studio v{self.current_version} is up to date on the {channel} channel.",
-                "message": f"PAI Studio v{self.current_version} is up to date on the {channel} channel.",
+                "release_name": f"HUGUR Studio v{self.current_version}",
+                "release_notes": f"HUGUR Studio v{self.current_version} is up to date on the {channel} channel.",
+                "message": f"HUGUR Studio v{self.current_version} is up to date on the {channel} channel.",
                 "last_checked": time.strftime("%Y-%m-%d %H:%M:%S"),
             }
             with self.lock:
@@ -2619,10 +2645,12 @@ class PAIUpdateManager:
 
         is_newer = _is_version_newer(ver_tag, self.current_version)
 
-        # Inspect assets
+        # Inspect assets (prefer payload/desktop .zip archives for atomic zip swap)
         assets = target_release.get("assets", [])
         dl_url = None
         dl_size = 0
+        fallback_zip_url = None
+        fallback_zip_size = 0
         manifest_url = None
         sig_url = None
 
@@ -2632,9 +2660,16 @@ class PAIUpdateManager:
                 manifest_url = a.get("browser_download_url")
             elif aname == "manifest.sig":
                 sig_url = a.get("browser_download_url")
-            elif aname.endswith("-win-x64.zip") or aname.endswith("-win-x64.exe") or aname.endswith(".zip"):
+            elif aname.endswith("-win-x64.zip") and ("payload" in aname or "desktop" in aname):
                 dl_url = a.get("browser_download_url")
                 dl_size = a.get("size", 0)
+            elif aname.endswith(".zip"):
+                fallback_zip_url = a.get("browser_download_url")
+                fallback_zip_size = a.get("size", 0)
+
+        if not dl_url and fallback_zip_url:
+            dl_url = fallback_zip_url
+            dl_size = fallback_zip_size
 
         if not dl_url:
             dl_url = f"https://github.com/{self.owner}/{self.repo}/releases/download/{raw_tag}/pai-payload-{ver_tag}-win-x64.zip"
@@ -2675,7 +2710,7 @@ class PAIUpdateManager:
             sim_version = f"{maj}.{min_v + 1}.0"
 
         sim_notes = (
-            f"### 🌟 What's New in Personal Agentic AI v{sim_version} (Simulation Mode)\n\n"
+            f"### 🌟 What's New in HUGUR AI v{sim_version} (Simulation Mode)\n\n"
             "- **Tauri 2.0 Native Auto-Updater**: Zero-overhead background verification and seamless atomic install.\n"
             "- **Stateless Vector Reasoning**: 35% faster cognitive grammar decomposition.\n"
             "- **Enhanced AI Team Orchestration**: Unified multi-agent workspace synthesis.\n"
@@ -2688,11 +2723,11 @@ class PAIUpdateManager:
             "latest_version": sim_version,
             "update_available": True,
             "channel": "beta" if "beta" in curr else "stable",
-            "release_name": f"PAI Studio v{sim_version} - Deep Reasoning & Autonomous Code (Simulated)",
+            "release_name": f"HUGUR Studio v{sim_version} - Deep Reasoning & Autonomous Code (Simulated)",
             "release_notes": sim_notes,
             "published_at": time.strftime("%Y-%m-%d"),
             "html_url": f"https://github.com/{self.owner}/{self.repo}/releases/tag/v{sim_version}",
-            "download_url": f"https://github.com/{self.owner}/{self.repo}/releases/download/v{sim_version}/pai-payload-win-x64.zip",
+            "download_url": f"https://github.com/{self.owner}/{self.repo}/releases/download/v{sim_version}/hugur-payload-win-x64.zip",
             "size_bytes": 68420112,
             "has_manifest": True,
             "has_signature": True,
@@ -3014,7 +3049,17 @@ class PAIUpdateManager:
         append_log(f"[Updater] Applying update to version {target_v}. Staging atomic swap.")
         try:
             local_app = os.environ.get("LOCALAPPDATA", "")
-            pai_dir = Path(local_app) / "Programs" / "PAI" if local_app else Path(__file__).resolve().parent.parent
+            if local_app:
+                hugur_prog = Path(local_app) / "Programs" / "HUGUR"
+                pai_prog = Path(local_app) / "Programs" / "PAI"
+                if hugur_prog.is_dir():
+                    pai_dir = hugur_prog
+                elif pai_prog.is_dir():
+                    pai_dir = pai_prog
+                else:
+                    pai_dir = hugur_prog
+            else:
+                pai_dir = Path(__file__).resolve().parent.parent
             pai_dir.mkdir(parents=True, exist_ok=True)
             swap_file = pai_dir / "pending_update.json"
             swap_file.write_text(
@@ -3050,7 +3095,7 @@ class PAIUpdateManager:
 
         return {
             "success": True,
-            "message": f"Update v{target_v} is being applied. PAI Studio will restart automatically.",
+            "message": f"Update v{target_v} is being applied. HUGUR Studio will restart automatically.",
             "target_version": target_v,
         }
 
@@ -3116,11 +3161,11 @@ class PAIBridgeHandler(BaseHTTPRequestHandler):
             # Same-origin request — no ACAO header needed
             pass
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-PAI-Token")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-PAI-Token, X-HUGUR-Token")
         self.send_header("Vary", "Origin")
 
     def _validate_request(self) -> bool:
-        """FINDING-01: Validate Host, Origin, and X-PAI-Token. Returns False and sends 403 on failure."""
+        """FINDING-01: Validate Host, Origin, and X-HUGUR-Token/X-PAI-Token. Returns False and sends 403 on failure."""
         bound_port = self.server.server_address[1]
         host_hdr = self.headers.get("Host", "")
         if not _is_valid_host(host_hdr, bound_port):
@@ -3133,10 +3178,10 @@ class PAIBridgeHandler(BaseHTTPRequestHandler):
         return True
 
     def _validate_api_token(self) -> bool:
-        """FINDING-01: Require X-PAI-Token on all /api/* routes."""
-        token = self.headers.get("X-PAI-Token", "")
+        """FINDING-01: Require X-HUGUR-Token or X-PAI-Token on all /api/* routes."""
+        token = self.headers.get("X-HUGUR-Token", "") or self.headers.get("X-PAI-Token", "")
         if not token or not hmac.compare_digest(token, PAI_BRIDGE_TOKEN):
-            self._send_error_response(403, "Forbidden: missing or invalid X-PAI-Token")
+            self._send_error_response(403, "Forbidden: missing or invalid X-PAI-Token / X-HUGUR-Token")
             return False
         return True
 
@@ -3252,10 +3297,17 @@ class PAIBridgeHandler(BaseHTTPRequestHandler):
                 self.wfile.write(content)
                 return
         elif path == "/favicon.ico":
-            ico_file = ui_dir / "assets" / "pai.ico"
-            if not ico_file.is_file():
-                ico_file = desktop_dir / "assets" / "pai.ico"
-            if ico_file.is_file():
+            ico_file = None
+            for cand in (
+                ui_dir / "assets" / "hugur.ico",
+                desktop_dir / "assets" / "hugur.ico",
+                ui_dir / "assets" / "pai.ico",
+                desktop_dir / "assets" / "pai.ico",
+            ):
+                if cand.is_file():
+                    ico_file = cand
+                    break
+            if ico_file is not None:
                 content = ico_file.read_bytes()
                 self.send_response(200)
                 self.send_header("Content-Type", "image/x-icon")
@@ -5349,7 +5401,7 @@ class PAIBridgeHandler(BaseHTTPRequestHandler):
                     f"###  Image Generation Not Supported by `{model}`\n\n"
                     f"{explanation}\n\n"
                     f"---\n\n"
-                    f"####  How to Enable Image Synthesis in PAI:\n"
+                    f"####  How to Enable Image Synthesis in HUGUR Studio:\n"
                     f"**Option 1: Install a Local Image Model (1-Click Install)**\n"
                     f"1. Navigate to the **Local AI Model Manager** tab.\n"
                     f"2. Under Recommended Models, click **Install Model** on **`sd-turbo`** (Stability AI 1-step diffusion) or **`stable-diffusion-v1-5`**.\n\n"
@@ -5360,7 +5412,7 @@ class PAIBridgeHandler(BaseHTTPRequestHandler):
                     f"```text\n"
                     f"/image {clean_prompt}\n"
                     f"```\n"
-                    f"PAI Studio will automatically synthesize and render your image directly in this chat!"
+                    f"HUGUR Studio will automatically synthesize and render your image directly in this chat!"
                 )
                 return {
                     "success": True,

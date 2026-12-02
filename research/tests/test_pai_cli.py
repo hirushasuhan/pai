@@ -41,7 +41,7 @@ class TestPaiCLI(unittest.TestCase):
                 code = main(["doctor"])
             self.assertEqual(code, 0)
             out_text = f_text.getvalue()
-            self.assertIn("PAI SYSTEM & HARDWARE DOCTOR", out_text)
+            self.assertIn("HUGUR AI SYSTEM & HARDWARE DOCTOR", out_text)
             self.assertIn("RAM Total / Avail", out_text)
             self.assertIn("Candidate Eligibility Report", out_text)
             self.assertIn("Core Bridge Shadow Telemetry", out_text)
@@ -91,7 +91,7 @@ class TestPaiCLI(unittest.TestCase):
             code = main(["models", "list"])
         self.assertEqual(code, 0)
         out_text = f_text.getvalue()
-        self.assertIn("PAI CANDIDATE MODELS CATALOG", out_text)
+        self.assertIn("HUGUR AI CANDIDATE MODELS CATALOG", out_text)
         self.assertIn("qwen2.5-coder:7b", out_text)
 
         f_json = io.StringIO()
@@ -837,6 +837,18 @@ class TestPaiCLI(unittest.TestCase):
                     os.remove(log_path)
                 except OSError:
                     pass
+
+    def test_hugur_cli_entrypoint_help(self):
+        """Verifies hugur.py entrypoint renders HUGUR AI help while preserving pai fallback."""
+        import hugur
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            with self.assertRaises(SystemExit) as cm:
+                hugur.main(["--help"])
+        self.assertEqual(cm.exception.code, 0)
+        out = buf.getvalue()
+        self.assertIn("usage: hugur", out)
+        self.assertIn("HUGUR AI - Privacy-First Local Assistant CLI", out)
 
 
 if __name__ == "__main__":

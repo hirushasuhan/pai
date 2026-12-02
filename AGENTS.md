@@ -1,6 +1,6 @@
-# AGENTS.md — Personal Agentic AI (PAI)
+# AGENTS.md — HUGUR AI (formerly Personal Agentic AI / PAI)
 
-Guidance for AI coding agents and contributors working in `personal_agentic_ai`.
+Guidance for AI coding agents and contributors working in `HUGUR` / `personal_agentic_ai`.
 
 ---
 
@@ -13,7 +13,7 @@ Guidance for AI coding agents and contributors working in `personal_agentic_ai`.
 
 ### Trigger Checklist (Updates Required When Any of These Change)
 - **Desktop API / UI**: New or modified HTTP routes in `desktop/bridge_server.py`, CORS/auth headers, static assets/DOM rendering in `desktop/ui/`, or Tauri commands/permissions/CSP in `desktop/src-tauri/`.
-- **CLI & Agent Commands**: New subcommands, slash commands, or flags in `research/pai.py`, `research/shell.py`, `research/main.py`, or `core/src/main.rs`.
+- **CLI & Agent Commands**: New subcommands, slash commands, or flags in `research/hugur.py`, `research/pai.py`, `research/shell.py`, `research/main.py`, or `core/src/main.rs`.
 - **Network & External Integrations**: New outbound URLs, cloud AI providers/custom endpoints (`research/cloud_ai.py`), web search/grounding (`research/internet_service.py`, `research/network_pipeline.py`), or GraphQL endpoints (`research/graphql_agent.py`).
 - **Tools, MCP & Automation**: New MCP transports/servers (`research/mcp_client.py`), `ToolBroker` tools/grants (`research/capabilities.py`), desktop/browser automation (`research/automation.py`), or Antigravity steering (`research/antigravity_driver.py`).
 - **Execution & Sandboxes**: Changes to `research/ast_guard.py`, `research/sandbox_win32.py`, `research/sandbox_linux.py`, `research/sandbox_policy.py`, `research/verify_loop.py`, `research/eval_harness.py`, or `core/src/verify_loop.rs`.
@@ -27,10 +27,10 @@ Guidance for AI coding agents and contributors working in `personal_agentic_ai`.
 
 ## 2. Repository Architecture
 
-PAI uses a multi-tier architecture:
-- **`core/` (Rust 2021, `pai-core`)**: Memory-safe policy core and JSON stdin/stdout bridge (`tier.rs`, `url_policy.rs`, `ingest.rs`, `verify_loop.rs`, `updater.rs`, `ed25519.rs`, `bridge.rs`, `conformance.rs`, `win32.rs`).
-- **`research/` (Python 3.12+ CI target, stdlib-first)**: CLI (`pai.py`, `shell.py`, `main.py`), Rust IPC bridge (`pai_core_bridge.py` with shadow differential comparison), sandboxes (`sandbox_win32.py`, `sandbox_linux.py`, `sandbox_policy.py`, `ast_guard.py`), capability broker (`capabilities.py`), ingestion/network (`ingest.py`, `net_guard.py`, `outbound_policy.py`, `raw_http.py`, `data_verifier.py`), model routing/config (`router.py`, `config.py`, `service_manager.py`, `cloud_ai.py`, `quota_engine.py`), and agent orchestration (`agent_core.py`, `verify_loop.py`, `eval_harness.py`, `mcp_client.py`, `cowork.py`, `council.py`, `multi_agent.py`, `auto_memory.py`, `automation.py`, `antigravity_driver.py`).
-- **`desktop/` (Tauri 2.0 + Python Loopback Bridge)**: Native Windows workstation (`desktop/src-tauri/`, `pai-desktop.exe`), frontend (`desktop/ui/`), local HTTP server on `127.0.0.1:8765` (`desktop/bridge_server.py`), Win32 folder picker (`desktop/bin/pai_folder_picker.cs`), and update applicator (`desktop/apply_pending_update.py`).
+HUGUR AI (PAI) uses a multi-tier architecture:
+- **`core/` (Rust 2021, `pai-core` lib, `hugur-core` & `pai-core` binaries)**: Memory-safe policy core and JSON stdin/stdout bridge (`tier.rs`, `url_policy.rs`, `ingest.rs`, `verify_loop.rs`, `updater.rs`, `ed25519.rs`, `bridge.rs`, `conformance.rs`, `win32.rs`).
+- **`research/` (Python 3.12+ CI target, stdlib-first)**: CLI (`hugur.py`, `pai.py`, `shell.py`, `main.py`), Rust IPC bridge (`pai_core_bridge.py` with shadow differential comparison), sandboxes (`sandbox_win32.py`, `sandbox_linux.py`, `sandbox_policy.py`, `ast_guard.py`), capability broker (`capabilities.py`), ingestion/network (`ingest.py`, `net_guard.py`, `outbound_policy.py`, `raw_http.py`, `data_verifier.py`), model routing/config (`router.py`, `config.py`, `service_manager.py`, `cloud_ai.py`, `quota_engine.py`), and agent orchestration (`agent_core.py`, `verify_loop.py`, `eval_harness.py`, `mcp_client.py`, `cowork.py`, `council.py`, `multi_agent.py`, `auto_memory.py`, `automation.py`, `antigravity_driver.py`).
+- **`desktop/` (Tauri 2.0 + Python Loopback Bridge)**: Native Windows workstation (`desktop/src-tauri/`, `hugur-desktop.exe` / `pai-desktop.exe`, HUGUR Studio), frontend (`desktop/ui/`), local HTTP server on `127.0.0.1:8765` (`desktop/bridge_server.py`), Win32 folder picker (`desktop/bin/pai_folder_picker.cs`), and update applicator (`desktop/apply_pending_update.py`).
 - **`hardware/` (C / C++)**: Phase 2 hardware telemetry daemon charter (see `hardware/README.md`).
 - **`packaging/`**: Windows Inno Setup installer (`pai.iss`), reproducible payload builder (`build_payload.py`), and native C launcher (`packaging/launcher/launcher.c` -> `pai.exe`) enforcing BCrypt SHA-256 verification and clean Python env.
 - **`tools/`**: Verification & release tooling (`check_pins.py`, `check_secrets.py`, `check_n_plus_1.py`, `test_shadow_ba_gate.py`, `windows_parity_run.py`, `sign_catalog.py`).

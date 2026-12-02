@@ -1,5 +1,5 @@
 """
-Personal Agentic AI (PAI) - Research Prototype CLI
+HUGUR AI - Research Prototype CLI
 
 Interactive:   python main.py
 Scriptable:    python main.py --telemetry [--json]
@@ -32,7 +32,7 @@ from reasoner import LocalLLMReasoner, NeuroSymbolicReasoner, TemplateReasoner
 
 BANNER = """
 ========================================================================
-             PERSONAL AGENTIC AI (PAI) - RESEARCH LAB v0.2
+                 HUGUR AI - RESEARCH LAB v0.2
     A Stateless, Hardware-Aware, Recursive Self-Improving Intelligence
 ========================================================================
     [Pillar 1] Stateless Pure Reasoning Engine   (Reasoner = STUB in Phase 1; ADR-001)
@@ -125,11 +125,11 @@ def interactive(telemetry, agent_factory, lang, transport) -> None:
             break
         except OSError as e:
             print(f"File error: {e}")
-    print("\nExiting Personal Agentic AI Research Lab. Goodbye!")
+    print("\nExiting HUGUR AI Research Lab. Goodbye!")
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="Personal Agentic AI research prototype")
+    ap = argparse.ArgumentParser(description="HUGUR AI research prototype")
     ap.add_argument("--telemetry", action="store_true", help="print hardware telemetry and exit")
     ap.add_argument("--ask", metavar="QUERY", help="run one stateless task and exit")
     ap.add_argument("--topic", metavar="TOPIC", help="explicit lookup topic for --ask (bypasses the English trigger phrases)")

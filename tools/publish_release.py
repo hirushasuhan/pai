@@ -118,22 +118,22 @@ def main() -> None:
         print(f"ℹ️ Notice: Appending pre-release suffix for Beta channel -> '{clean_ver}'")
 
     tag_name = f"v{clean_ver}"
-    release_title = args.title or f"PAI Studio v{clean_ver} ({channel.capitalize()})"
+    release_title = args.title or f"HUGUR Studio v{clean_ver} ({channel.capitalize()})"
 
     notes_text = args.notes
     if notes_text and os.path.isfile(notes_text):
         notes_text = Path(notes_text).read_text(encoding="utf-8")
     elif not notes_text:
         notes_text = (
-            f"### Personal Agentic AI (PAI) {channel.capitalize()} Release v{clean_ver}\n\n"
+            f"### HUGUR AI {channel.capitalize()} Release v{clean_ver}\n\n"
             f"- Channel: **{channel.upper()}**\n"
             f"- Built with Tauri 2.0 Rust native architecture & memory-safe reasoning core.\n"
-            f"- ADR-005 compliant Ed25519 cryptographic release manifests.\n"
+            f"- ADR-005 compliant cryptographic release manifests.\n"
             f"- Released: {time.strftime('%Y-%m-%d')}\n"
         )
 
     print("=" * 68)
-    print("🚀 Personal Agentic AI - Release Publisher")
+    print("🚀 HUGUR AI - Release Publisher")
     print("=" * 68)
     print(f"  • Version:        v{clean_ver}")
     print(f"  • Channel:        {channel.upper()} ({'Pre-release / Preview' if is_prerelease else 'Official Stable'})")
@@ -173,14 +173,14 @@ def main() -> None:
             print(f"🎉 Successfully pushed '{tag_name}' to GitHub!")
             print("\n⚙️ GitHub Actions Workflow Triggered:")
             print("  1. GitHub Actions runner (.github/workflows/release.yml) is now building:")
-            print("     - pai-desktop.exe (Tauri 2.0 Rust Native)")
-            print("     - pai-core.exe (Memory-Safe Stateless Reasoning Core)")
+            print("     - hugur-desktop.exe / pai-desktop.exe (Tauri 2.0 Rust Native)")
+            print("     - hugur-core.exe / pai-core.exe (Memory-Safe Stateless Reasoning Core)")
             print("     - UI assets & bridge server bundle")
             print("  2. Payload packaging (pai-desktop-win-x64.zip, manifest.json, SHA256SUMS.txt)")
             print(f"  3. Automatic publishing to GitHub Releases (prerelease={is_prerelease})")
             print(f"\n🔗 Monitor release progress at:")
-            print(f"   https://github.com/hirushasuhan/pai/actions")
-            print(f"   https://github.com/hirushasuhan/pai/releases/tag/{tag_name}")
+            print(f"   https://github.com/hirushasuhan/Project-HUGUR/actions")
+            print(f"   https://github.com/hirushasuhan/Project-HUGUR/releases/tag/{tag_name}")
         else:
             print(f"❌ Error pushing tag: {push_res.stderr.strip()}")
             print("You can manually push the tag using:")

@@ -131,13 +131,16 @@ fn set_window_theme(window: tauri::WebviewWindow, dark: bool) {
 
 #[tauri::command]
 fn get_engine_status(state: tauri::State<AppState>) -> Result<serde_json::Value, String> {
-    let mut ver = "1.5.1-beta.2".to_string();
+    let mut ver = "1.5.2-beta.1".to_string();
     if let Ok(local_app) = std::env::var("LOCALAPPDATA") {
-        let v_file = Path::new(&local_app).join("Programs/PAI/VERSION");
-        if let Ok(v) = std::fs::read_to_string(v_file) {
-            let trimmed = v.trim().to_string();
-            if !trimmed.is_empty() {
-                ver = trimmed;
+        for prog in ["HUGUR", "PAI"] {
+            let v_file = Path::new(&local_app).join(format!("Programs/{}/VERSION", prog));
+            if let Ok(v) = std::fs::read_to_string(v_file) {
+                let trimmed = v.trim().to_string();
+                if !trimmed.is_empty() {
+                    ver = trimmed;
+                    break;
+                }
             }
         }
     }
@@ -209,13 +212,15 @@ fn is_bridge_running_on_port(port: u16) -> bool {
 
 fn resolve_python_path() -> PathBuf {
     let local_app = std::env::var("LOCALAPPDATA").unwrap_or_default();
-    let pai_pyw = Path::new(&local_app).join("Programs/PAI/python/pythonw.exe");
-    if pai_pyw.is_file() {
-        return pai_pyw;
-    }
-    let pai_py = Path::new(&local_app).join("Programs/PAI/python/python.exe");
-    if pai_py.is_file() {
-        return pai_py;
+    for prog in ["HUGUR", "PAI"] {
+        let pyw = Path::new(&local_app).join(format!("Programs/{}/python/pythonw.exe", prog));
+        if pyw.is_file() {
+            return pyw;
+        }
+        let py = Path::new(&local_app).join(format!("Programs/{}/python/python.exe", prog));
+        if py.is_file() {
+            return py;
+        }
     }
     if let Ok(exe) = std::env::current_exe() {
         if let Some(parent) = exe.parent() {
@@ -271,13 +276,15 @@ fn resolve_bridge_script() -> Option<PathBuf> {
     }
     let local_app = std::env::var("LOCALAPPDATA").unwrap_or_default();
     if !local_app.is_empty() {
-        let installed_root = Path::new(&local_app).join("Programs/PAI/bridge_server.py");
-        if installed_root.is_file() {
-            return Some(installed_root);
-        }
-        let installed_p = Path::new(&local_app).join("Programs/PAI/desktop/bridge_server.py");
-        if installed_p.is_file() {
-            return Some(installed_p);
+        for prog in ["HUGUR", "PAI"] {
+            let installed_root = Path::new(&local_app).join(format!("Programs/{}/bridge_server.py", prog));
+            if installed_root.is_file() {
+                return Some(installed_root);
+            }
+            let installed_p = Path::new(&local_app).join(format!("Programs/{}/desktop/bridge_server.py", prog));
+            if installed_p.is_file() {
+                return Some(installed_p);
+            }
         }
     }
     None
@@ -380,11 +387,11 @@ fn main() {
             if let Some(window) = app.get_webview_window("main") {
                 apply_native_titlebar_theme(&window, true);
             }
-            let status_i = MenuItemBuilder::with_id("status", "PAI Studio v1.5.1-beta.2 (Active)")
+            let status_i = MenuItemBuilder::with_id("status", "HUGUR Studio v1.5.2-beta.1 (Active)")
                 .enabled(false)
                 .build(app)?;
-            let show_i = MenuItemBuilder::with_id("show", "Open PAI Studio").build(app)?;
-            let quit_i = MenuItemBuilder::with_id("quit", "Quit PAI Studio").build(app)?;
+            let show_i = MenuItemBuilder::with_id("show", "Open HUGUR Studio").build(app)?;
+            let quit_i = MenuItemBuilder::with_id("quit", "Quit HUGUR Studio").build(app)?;
 
             let menu = MenuBuilder::new(app)
                 .items(&[&status_i, &show_i, &quit_i])
@@ -393,7 +400,7 @@ fn main() {
             let mut builder = TrayIconBuilder::new()
                 .menu(&menu)
                 .show_menu_on_left_click(false)
-                .tooltip("PAI Studio - Personal Agentic AI (Running in Background)")
+                .tooltip("HUGUR Studio - HUGUR AI (Running in Background)")
                 .on_menu_event(|app, event| {
                     match event.id.as_ref() {
                         "show" => {
@@ -484,5 +491,5 @@ fn main() {
             }
         })
         .run(tauri::generate_context!())
-        .expect("error while running PAI Studio Tauri application");
+        .expect("error while running HUGUR Studio Tauri application");
 }

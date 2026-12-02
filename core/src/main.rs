@@ -14,10 +14,10 @@ use pai_core::conformance::{run_all_conformance, run_differential_validation};
 use pai_core::win32::get_system_snapshot;
 
 fn print_help() {
-    println!("Personal Agentic AI (PAI) Core v0.1.0 (VS2 & VS3)");
+    println!("HUGUR AI Core v0.1.0 (VS2 & VS3)");
     println!();
     println!("USAGE:");
-    println!("    pai-core [OPTIONS]");
+    println!("    hugur-core [OPTIONS]   (alias: pai-core [OPTIONS])");
     println!();
     println!("OPTIONS:");
     println!("    --conformance <DIR>      Run tier and URL policy conformance vectors from DIR");
@@ -32,7 +32,7 @@ fn print_help() {
 
 fn print_telemetry_human(snap: &pai_core::win32::SystemSnapshot) {
     println!(
-        "PAI Hardware Telemetry Snapshot (Schema v{})",
+        "HUGUR AI Hardware Telemetry Snapshot (Schema v{})",
         snap.schema_version
     );
     println!("--------------------------------------------------");

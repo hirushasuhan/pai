@@ -1,15 +1,15 @@
-# Threat Model (v0.3 — Desktop & Track L Sync, updated 2026-11-25)
+# Threat Model (v0.4 — HUGUR AI Rebrand & Track L Sync, updated 2026-12-02)
 
-PAI ingests untrusted internet data, may eventually rewrite its own code and drives desktop workflows via Tauri/bridge APIs, local Ollama, cloud AI pools, MCP servers, and OS automation. This document lists what we defend, from whom, and what is still open. It is a living document: **every phase and every new feature must update it alongside [TRUST_BOUNDARY_DIAGRAM.md](TRUST_BOUNDARY_DIAGRAM.md) and [STRIDE_THREAT_MODEL.md](STRIDE_THREAT_MODEL.md) before completion (per [AGENTS.md](../AGENTS.md)).**
+HUGUR AI (formerly Personal Agentic AI / PAI) ingests untrusted internet data, may eventually rewrite its own code and drives desktop workflows via Tauri/bridge APIs, local Ollama, cloud AI pools, MCP servers, and OS automation. This document lists what we defend, from whom, and what is still open. It is a living document: **every phase and every new feature must update it alongside [TRUST_BOUNDARY_DIAGRAM.md](TRUST_BOUNDARY_DIAGRAM.md) and [STRIDE_THREAT_MODEL.md](STRIDE_THREAT_MODEL.md) before completion (per [AGENTS.md](../AGENTS.md)).**
 
 See also:
 - [Trust Boundary Diagram & Inventory](TRUST_BOUNDARY_DIAGRAM.md) — End-to-end Mermaid trust boundary diagrams (`B1`–`B8`) and enforcement table.
 - [STRIDE Threat Model](STRIDE_THREAT_MODEL.md) — Full Spoofing, Tampering, Repudiation, Information Disclosure, Denial of Service, and Elevation of Privilege analysis plus prioritized P0–P2 remediation backlog.
 
 ## 1. Assets
-* The user's files, credentials (incl. `~/.pai/cloud_ai.json` API keys), memories (`~/.pai/memory/`), and identity on the host.
+* The user's files, credentials (incl. `~/.hugur` or legacy `~/.pai` `cloud_ai.json` API keys), memories (`memory/`), and identity on the host.
 * The user's queries, session transcripts, and working data (privacy).
-* The integrity of the engine (`pai-core.exe`, `pai-desktop.exe`, `research/`) and of its Safety Constitution (`docs/CONSTITUTION.md` pinned in `research/trust.json`).
+* The integrity of the engine (`hugur-core.exe` / `pai-core.exe`, `hugur-desktop.exe` / `pai-desktop.exe`, `research/`) and of its Safety Constitution (`docs/CONSTITUTION.md` pinned in `research/trust.json`).
 * Host availability (RAM/CPU/disk/VRAM) and cloud API spend/quotas.
 
 ## 2. Trust Boundaries
@@ -19,7 +19,7 @@ Summary view (see full multi-subsystem Mermaid diagrams and `B1`–`B8` inventor
                                                                                                       │
  AI-generated code (UNTRUSTED) ──► Tier 1 AST ──► Tier 2 OS Sandbox (AppContainer/bwrap/WSB) ──► HMAC Verdict ──► Workspace
                                                                                                       │
- Desktop WebView / Loopback Caller ──► Tauri Shell (pai-desktop) ──► bridge_server (127.0.0.1:8765) ──► Local Store / Tools
+ Desktop WebView / Loopback Caller ──► Tauri Shell (hugur-desktop) ──► bridge_server (127.0.0.1:dynamic_port) ──► Local Store / Tools
 ```
 Everything left of the Reasoner, Sandbox Gate, or Bridge Boundary is untrusted until verified. Generated code is untrusted *even though PAI wrote it*.
 

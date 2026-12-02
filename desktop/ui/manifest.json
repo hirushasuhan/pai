@@ -1,6 +1,6 @@
 {
-  "name": "PAI Studio",
-  "short_name": "PAI Studio",
+  "name": "HUGUR Studio",
+  "short_name": "HUGUR Studio",
   "description": "Privacy-first Agentic AI Assistant running locally on PC",
   "start_url": "/",
   "display": "standalone",
@@ -8,7 +8,7 @@
   "theme_color": "#000000",
   "icons": [
     {
-      "src": "/assets/pai-logo-512.png",
+      "src": "/assets/hugur-logo-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"

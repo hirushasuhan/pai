@@ -1,7 +1,7 @@
 [package]
-name = "pai-desktop"
-version = "1.5.1-beta.2"
-description = "Personal Agentic AI (PAI) Native Desktop Application in Rust"
+name = "hugur-desktop"
+version = "1.5.2-beta.1"
+description = "HUGUR AI (HUGUR Studio) Native Desktop Application in Rust"
 authors = ["Hirusha Suhan <hirushasuhan@outlook.com>"]
 edition = "2021"
 

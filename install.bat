@@ -2,7 +2,7 @@
 setlocal enabledelayedexpansion
 
 echo ===================================================================
-echo              Personal Agentic AI (PAI) - One-Click Setup           
+echo                  HUGUR AI - One-Click Setup
 echo ===================================================================
 echo.
 
@@ -19,9 +19,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
     "if ($paths -notcontains $dir) {" ^
     "    $newPath = if ($userPath) { $userPath + ';' + $dir } else { $dir };" ^
     "    [Environment]::SetEnvironmentVariable('Path', $newPath, 'User');" ^
-    "    Write-Host '[SUCCESS] PAI added to User PATH environment variable successfully!' -ForegroundColor Green;" ^
+    "    Write-Host '[SUCCESS] HUGUR AI added to User PATH environment variable successfully!' -ForegroundColor Green;" ^
     "} else {" ^
-    "    Write-Host '[INFO] PAI directory is already present in your User PATH.' -ForegroundColor Cyan;" ^
+    "    Write-Host '[INFO] HUGUR AI directory is already present in your User PATH.' -ForegroundColor Cyan;" ^
     "}"
 
 echo.
@@ -29,9 +29,11 @@ echo ===================================================================
 echo Setup Complete!
 echo You can now open a new Command Prompt or PowerShell window and run:
 echo.
-echo    pai --help
-echo    pai progress
-echo    pai docs README.md
+echo    hugur --help
+echo    hugur progress
+echo    hugur docs README.md
+echo.
+echo (Legacy 'pai' command alias also remains supported.)
 echo ===================================================================
 echo.
 pause

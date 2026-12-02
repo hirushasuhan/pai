@@ -653,7 +653,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
 
     # Human-readable output
     print("=" * 64)
-    print("               PAI SYSTEM & HARDWARE DOCTOR")
+    print("             HUGUR AI SYSTEM & HARDWARE DOCTOR")
     print("=" * 64)
     print(f"OS Platform          : {platform.system()} {platform.release()} ({platform.machine()})")
     print(f"Python Runtime       : {platform.python_version()} [{sys.executable}]")
@@ -1007,7 +1007,7 @@ def cmd_models_list(args: argparse.Namespace) -> int:
         return 0
 
     print("=" * 104)
-    print("                             PAI CANDIDATE MODELS CATALOG")
+    print("                           HUGUR AI CANDIDATE MODELS CATALOG")
     print("=" * 104)
     print(f"{'Model Name':<22} {'License':<14} {'Calibration Status':<26} {'Min RAM':<12} {'Singlish Gate':<16} {'Live Fit'}")
     print("-" * 104)
@@ -1257,10 +1257,16 @@ def enforce_sandbox_boundary() -> None:
         sys.exit(5)
 
 
-def build_parser() -> argparse.ArgumentParser:
+def build_parser(prog: Optional[str] = None) -> argparse.ArgumentParser:
+    resolved_prog = prog or os.environ.get("HUGUR_CLI_PROG") or "pai"
+    desc = (
+        "HUGUR AI - Privacy-First Local Assistant CLI"
+        if resolved_prog == "hugur"
+        else "Personal Agentic AI (PAI) - Privacy-First Local Assistant CLI"
+    )
     parser = argparse.ArgumentParser(
-        prog="pai",
-        description="Personal Agentic AI (PAI) - Privacy-First Local Assistant CLI",
+        prog=resolved_prog,
+        description=desc,
     )
     subparsers = parser.add_subparsers(dest="subcommand", help="Available subcommands")
 
@@ -3876,7 +3882,7 @@ def cmd_cloud(args) -> int:
     return 0
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(argv: Optional[List[str]] = None, prog: Optional[str] = None) -> int:
     raw_args = list(sys.argv[1:] if argv is None else argv)
     if raw_args and raw_args[0].lower() in ("desktop", "studio", "gui", "ui"):
         repo_root = str(Path(__file__).resolve().parent.parent)
@@ -3893,7 +3899,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(msg)
         return 0 if ok else 1
 
-    parser = build_parser()
+    parser = build_parser(prog=prog)
     args = parser.parse_args(argv)
 
     if not args.subcommand:

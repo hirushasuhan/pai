@@ -1,4 +1,4 @@
-"""PAI Studio Pending Update Applicator.
+"""HUGUR Studio Pending Update Applicator.
 Applies staged software update packages (cryptographic verification + atomic file swap) and restarts the application.
 """
 
@@ -43,9 +43,10 @@ def _log_update(msg: str) -> None:
 def get_pai_install_dir() -> Path:
     local_app = os.environ.get("LOCALAPPDATA", "")
     if local_app:
-        cand = Path(local_app) / "Programs" / "PAI"
-        if cand.is_dir():
-            return cand
+        for prog_name in ("HUGUR", "PAI"):
+            cand = Path(local_app) / "Programs" / prog_name
+            if cand.is_dir():
+                return cand
     return Path(__file__).resolve().parent.parent
 
 
@@ -348,6 +349,9 @@ def check_and_apply_pending() -> bool:
                         ui_targets.append(pai_dir / "desktop" / "ui")
                     for d in ui_targets:
                         _copy_if_different(src_f, d / fname)
+            ui_assets_src = pai_dir / "ui" / "assets"
+            if ui_assets_src.is_dir() and (pai_dir / "desktop" / "ui").is_dir():
+                shutil.copytree(ui_assets_src, pai_dir / "desktop" / "ui" / "assets", dirs_exist_ok=True)
 
             # Sync backend launcher, bridge, and applicator to desktop/ if present
             if (pai_dir / "desktop").is_dir():
@@ -369,7 +373,7 @@ def check_and_apply_pending() -> bool:
     if success:
         clean_v = target_version.lstrip("vV")
         _finalize_version_metadata(pai_dir, clean_v, pending_file, staged_path)
-        _log_update(f"[SUCCESS] PAI Studio has been updated to v{clean_v}!")
+        _log_update(f"[SUCCESS] HUGUR Studio has been updated to v{clean_v}!")
         return True
 
     return False
@@ -429,7 +433,7 @@ def _finalize_version_metadata(
 
 
 def apply_and_restart() -> None:
-    """Waits for previous app process to exit, applies update cleanly, and relaunches PAI Studio."""
+    """Waits for previous app process to exit, applies update cleanly, and relaunches HUGUR Studio."""
     pai_dir = get_pai_install_dir()
     bridge_pid = None
     pending_file = pai_dir / "pending_update.json"
@@ -445,6 +449,7 @@ def apply_and_restart() -> None:
     if sys.platform == "win32":
         try:
             flags = 0x08000000  # CREATE_NO_WINDOW
+            subprocess.run(["taskkill", "/F", "/IM", "hugur-desktop.exe"], creationflags=flags, capture_output=True)
             subprocess.run(["taskkill", "/F", "/IM", "pai-desktop.exe"], creationflags=flags, capture_output=True)
             if isinstance(bridge_pid, int) and bridge_pid > 0 and bridge_pid != os.getpid():
                 subprocess.run(["taskkill", "/F", "/PID", str(bridge_pid)], creationflags=flags, capture_output=True)
@@ -464,9 +469,11 @@ def apply_and_restart() -> None:
 
     check_and_apply_pending()
 
-    # Launch PAI Studio cleanly after file swap finishes
+    # Launch HUGUR Studio cleanly after file swap finishes
     time.sleep(0.4)
-    exe_target = pai_dir / "pai-desktop.exe"
+    exe_target = pai_dir / "hugur-desktop.exe"
+    if not exe_target.is_file():
+        exe_target = pai_dir / "pai-desktop.exe"
     pyw_target = pai_dir / "python" / "pythonw.exe"
     desktop_launcher = pai_dir / "desktop" / "desktop_launcher.py"
     flat_launcher = pai_dir / "desktop_launcher.py"

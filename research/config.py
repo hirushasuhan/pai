@@ -25,11 +25,20 @@ SCHEMA_VERSION = 1
 
 
 def get_default_config_dir() -> str:
-    """Returns the user configuration directory path (~/.pai or PAI_CONFIG_DIR)."""
-    override = os.environ.get("PAI_CONFIG_DIR")
+    """
+    Returns the user configuration directory path:
+    1. HUGUR_CONFIG_DIR or PAI_CONFIG_DIR env override
+    2. ~/.hugur (or existing legacy ~/.pai if ~/.hugur does not exist yet)
+    """
+    override = os.environ.get("HUGUR_CONFIG_DIR") or os.environ.get("PAI_CONFIG_DIR")
     if override:
         return os.path.abspath(override)
-    return os.path.join(os.path.expanduser("~"), ".pai")
+    home = os.path.expanduser("~")
+    hugur_dir = os.path.join(home, ".hugur")
+    pai_dir = os.path.join(home, ".pai")
+    if not os.path.exists(hugur_dir) and os.path.exists(pai_dir):
+        return pai_dir
+    return hugur_dir
 
 
 def get_machine_profile_path(config_dir: Optional[str] = None) -> str:

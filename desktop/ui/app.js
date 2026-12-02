@@ -669,12 +669,12 @@ function switchTab(tab) {
 
   const tabNames = {
     chat: "Chat & Reasoning",
-    cowork: "PAI Cowork & AI Team Workstation",
+    cowork: "HUGUR Cowork & AI Team Workstation",
     projects: "Project Workspaces",
     models: "Models & Hardware",
     cloud: "Cloud Models",
     search: "Web Knowledge Search",
-    team: "PAI Cowork & AI Team Workstation",
+    team: "HUGUR Cowork & AI Team Workstation",
     settings: "Settings & System"
   };
   const viewBreadcrumb = document.getElementById("current-view-name");
@@ -2109,7 +2109,7 @@ function pollChatJobUntilComplete(taskId) {
 
           if (document.hidden || activeSessionId !== jobInfo.targetSessionId) {
             const shortQ = jobInfo.promptToSend.length > 40 ? jobInfo.promptToSend.substring(0, 40) + "..." : jobInfo.promptToSend;
-            showSystemNotification("PAI Studio: Answer Ready", `Completed response for: "${shortQ}"`);
+            showSystemNotification("HUGUR Studio: Answer Ready", `Completed response for: "${shortQ}"`);
           }
 
           resolve();
@@ -3275,7 +3275,7 @@ function showPaiModal(options = {}) {
   const mode = options.mode || "confirm";
   const previousFocus = document.activeElement;
 
-  if (titleEl) titleEl.textContent = options.title || "PAI Studio";
+  if (titleEl) titleEl.textContent = options.title || "HUGUR Studio";
 
   if (badgeEl) {
     badgeEl.classList.remove("hidden", "badge-danger", "badge-warn");
@@ -7271,7 +7271,7 @@ function showPreflightModal(data) {
 
   if (btnDismissPreflight) {
     if (olHealthy) {
-      btnDismissPreflight.textContent = "Launch PAI Studio";
+      btnDismissPreflight.textContent = "Launch HUGUR Studio";
       btnDismissPreflight.className = "btn btn-primary";
     } else {
       btnDismissPreflight.textContent = "Launch Anyway";
@@ -7725,20 +7725,20 @@ async function checkSoftwareUpdates(interactive = false) {
         showToast(`New update v${data.latest_version} is available!`, "success", "Update Found");
         openSoftwareUpdateModal();
       } else {
-        showToast(`PAI Studio update v${data.latest_version} is available in Settings`, "info", "Update Ready");
+        showToast(`HUGUR Studio update v${data.latest_version} is available in Settings`, "info", "Update Ready");
       }
     } else {
       if (dotStatus) {
         dotStatus.className = "status-indicator-dot online";
       }
       if (statusTitle) {
-        statusTitle.textContent = `PAI Studio is Up to Date (v${activeVer})`;
+        statusTitle.textContent = `HUGUR Studio is Up to Date (v${activeVer})`;
       }
       if (callout) {
         callout.classList.add("hidden");
       }
       if (interactive) {
-        showToast(`You are using the latest version of PAI Studio (v${activeVer})`, "info", "Up to Date");
+        showToast(`You are using the latest version of HUGUR Studio (v${activeVer})`, "info", "Up to Date");
       }
     }
   } catch (err) {
@@ -7760,8 +7760,8 @@ function openSoftwareUpdateModal() {
   const data = currentCachedUpdate || {};
   const targetVer = data.latest_version || data.target_version || "1.4.3";
   const currVer = data.current_version || window.__pai_active_version || "1.5.0-beta.4";
-  const relName = data.release_name || `Personal Agentic AI v${targetVer}`;
-  const relNotes = data.release_notes || `### What's New in Personal Agentic AI v${targetVer}\n\n- Tauri 2.0 Native Auto-Updater & background atomic swap\n- Memory-safe stateless reasoning engine\n- ADR-005 Ed25519 cryptographic security verification\n- Real-time hardware telemetry and background download progress strip`;
+  const relName = data.release_name || `HUGUR AI v${targetVer}`;
+  const relNotes = data.release_notes || `### What's New in HUGUR AI v${targetVer}\n\n- Tauri 2.0 Native Auto-Updater & background atomic swap\n- Memory-safe stateless reasoning engine\n- ADR-005 Ed25519 cryptographic security verification\n- Real-time hardware telemetry and background download progress strip`;
 
   const currEl = document.getElementById("modal-curr-ver");
   const targetEl = document.getElementById("modal-target-ver");
@@ -7773,8 +7773,8 @@ function openSoftwareUpdateModal() {
 
   if (titleTextEl) {
     titleTextEl.textContent = data.is_simulated
-      ? "PAI Studio Software Update (Simulation Mode)"
-      : "PAI Studio Software Update";
+      ? "HUGUR Studio Software Update (Simulation Mode)"
+      : "HUGUR Studio Software Update";
   }
 
   if (currEl) currEl.textContent = currVer.startsWith("v") ? currVer : `v${currVer}`;
@@ -8131,14 +8131,14 @@ async function pollSoftwareUpdateProgress() {
     if (state.status === "paused") {
       isSoftwareUpdatePaused = true;
       updatePauseUI(true);
-      if (floatingTitle) floatingTitle.textContent = `⏸ Paused: PAI v${targetVer}`;
-      if (headerText) headerText.textContent = `⏸ PAI Update: ${pct}%`;
+      if (floatingTitle) floatingTitle.textContent = `⏸ Paused: HUGUR v${targetVer}`;
+      if (headerText) headerText.textContent = `⏸ HUGUR Update: ${pct}%`;
       return;
     } else if (state.status === "downloading") {
       isSoftwareUpdatePaused = false;
       updatePauseUI(false);
-      if (floatingTitle) floatingTitle.textContent = `Downloading PAI v${targetVer}...`;
-      if (headerText) headerText.textContent = `PAI Update: ${pct}%`;
+      if (floatingTitle) floatingTitle.textContent = `Downloading HUGUR v${targetVer}...`;
+      if (headerText) headerText.textContent = `HUGUR Update: ${pct}%`;
       if (headerPill) headerPill.classList.remove("hidden");
       if (floatingWidget && !floatingWidget.dataset.dismissed) floatingWidget.classList.remove("hidden");
     }
@@ -8146,7 +8146,7 @@ async function pollSoftwareUpdateProgress() {
     if (state.status === "verifying") {
       if (progressLabel) progressLabel.textContent = "Verifying cryptographic signatures (ADR-005)...";
       if (modalProgressLabel) modalProgressLabel.textContent = "Verifying ADR-005 signatures...";
-      if (floatingTitle) floatingTitle.textContent = `Verifying PAI v${targetVer}...`;
+      if (floatingTitle) floatingTitle.textContent = `Verifying HUGUR v${targetVer}...`;
       if (headerText) headerText.textContent = "Verifying...";
     }
 
@@ -8175,7 +8175,7 @@ async function pollSoftwareUpdateProgress() {
         floatingWidget.classList.remove("hidden");
         delete floatingWidget.dataset.dismissed;
       }
-      if (floatingTitle) floatingTitle.textContent = `PAI v${targetVer} Ready to Install`;
+      if (floatingTitle) floatingTitle.textContent = `HUGUR v${targetVer} Ready to Install`;
       if (floatingBar) {
         floatingBar.style.width = "100%";
         floatingBar.style.background = "#10b981";
@@ -8197,9 +8197,9 @@ async function pollSoftwareUpdateProgress() {
         headerPill.style.background = "rgba(16, 185, 129, 0.2)";
         headerPill.style.borderColor = "#10b981";
       }
-      if (headerText) headerText.textContent = `PAI v${targetVer} Ready (Restart)`;
+      if (headerText) headerText.textContent = `HUGUR v${targetVer} Ready (Restart)`;
 
-      showToast(`PAI Studio update v${targetVer} is verified and ready! Restart to apply.`, "success", "Update Ready", 8000);
+      showToast(`HUGUR Studio update v${targetVer} is verified and ready! Restart to apply.`, "success", "Update Ready", 8000);
     } else if (state.status === "error") {
       clearInterval(updatePollingTimer);
       updatePollingTimer = null;
@@ -8224,7 +8224,7 @@ async function pollSoftwareUpdateProgress() {
 }
 
 async function applySoftwareUpdateAndRestart() {
-  showToast("Staging update and restarting PAI Studio...", "info", "Restarting");
+  showToast("Staging update and restarting HUGUR Studio...", "info", "Restarting");
   try {
     await fetch(`${API_BASE}/api/update/apply`, { method: "POST" });
     setTimeout(() => {
@@ -8860,7 +8860,7 @@ function setupDesktopContextMenu() {
 
               loadCoworkData();
               showToast(`Task #${taskId} sprint completed with ${artifacts.length} deliverables!`, "success", "Sprint Complete");
-              showSystemNotification("PAI Cowork: Task Completed", `Task #${taskId}: "${title}" completed with ${artifacts.length} deliverables.`);
+              showSystemNotification("HUGUR Cowork: Task Completed", `Task #${taskId}: "${title}" completed with ${artifacts.length} deliverables.`);
             } else {
               showToast(`Sprint error: ${teamData.error || "Unknown error"}`, "error");
             }
@@ -8886,7 +8886,7 @@ function setupDesktopContextMenu() {
                     loadCoworkData();
                     if (curr.status === "COMPLETED") {
                       showToast(`Task #${taskId} completed!`, "success", "Cowork Complete");
-                      showSystemNotification("PAI Cowork: Task Completed", `Task #${taskId}: "${title}" finished successfully.`);
+                      showSystemNotification("HUGUR Cowork: Task Completed", `Task #${taskId}: "${title}" finished successfully.`);
                     }
                   }
                 }

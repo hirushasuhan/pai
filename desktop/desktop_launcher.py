@@ -1,7 +1,7 @@
-"""PAI Studio Desktop Application Native Launcher.
+"""HUGUR Studio Desktop Application Native Launcher.
 
 Ensures the local loopback bridge server (127.0.0.1:8765) is running,
-and launches PAI Studio in a native frameless app window via Microsoft Edge
+and launches HUGUR Studio in a native frameless app window via Microsoft Edge
 or Chrome App Mode, falling back seamlessly to default browser.
 """
 
@@ -126,8 +126,13 @@ def start_bridge_server() -> Tuple[bool, Optional[ThreadingHTTPServer], int, str
 
 
 def find_native_desktop_executable() -> Optional[str]:
-    """Find native PAI Studio Tauri release binary."""
+    """Find native HUGUR Studio Tauri release binary (preferring hugur-desktop.exe, fallback pai-desktop.exe)."""
     cand_paths = [
+        _CURR_DIR / "src-tauri" / "target" / "release" / "hugur-desktop.exe",
+        _INSTALL_ROOT / "desktop" / "src-tauri" / "target" / "release" / "hugur-desktop.exe",
+        _CURR_DIR / "hugur-desktop.exe",
+        _INSTALL_ROOT / "hugur-desktop.exe",
+        Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "HUGUR" / "hugur-desktop.exe",
         _CURR_DIR / "src-tauri" / "target" / "release" / "pai-desktop.exe",
         _INSTALL_ROOT / "desktop" / "src-tauri" / "target" / "release" / "pai-desktop.exe",
         _CURR_DIR / "pai-desktop.exe",
@@ -165,7 +170,7 @@ def find_browser_app_executable() -> Optional[str]:
 
 
 def launch_desktop_app(wait_for_exit: bool = False) -> Tuple[bool, str]:
-    """Launch PAI Studio exclusively in native desktop application mode."""
+    """Launch HUGUR Studio exclusively in native desktop application mode."""
     ok_server, server_instance, actual_port, token = start_bridge_server()
     if not ok_server:
         return False, "Could not start local desktop bridge server."
@@ -182,7 +187,7 @@ def launch_desktop_app(wait_for_exit: bool = False) -> Tuple[bool, str]:
     if native_exe:
         try:
             proc = subprocess.Popen([native_exe], creationflags=flags)
-            msg = f"PAI Studio Desktop opened in native application mode ({os.path.basename(native_exe)})."
+            msg = f"HUGUR Studio Desktop opened in native application mode ({os.path.basename(native_exe)})."
             if wait_for_exit:
                 if proc is not None and proc.poll() is None:
                     try:
@@ -209,11 +214,11 @@ def launch_desktop_app(wait_for_exit: bool = False) -> Tuple[bool, str]:
     # 2. Fallback to Browser App Mode (Edge or Chrome)
     browser_exe = find_browser_app_executable()
     if not browser_exe:
-        return False, "Neither Google Chrome nor Microsoft Edge was found to launch PAI Studio in App Mode."
+        return False, "Neither Google Chrome nor Microsoft Edge was found to launch HUGUR Studio in App Mode."
 
     bname = os.path.basename(browser_exe).lower()
     profile_name = "chrome_app_profile" if "chrome" in bname else "edge_app_profile"
-    profile_dir = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "PAI" / profile_name
+    profile_dir = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "HUGUR" / profile_name
     profile_dir.mkdir(parents=True, exist_ok=True)
 
     # Standalone Application Window arguments (No browser tabs, no URL bar, no browser controls)
@@ -223,8 +228,8 @@ def launch_desktop_app(wait_for_exit: bool = False) -> Tuple[bool, str]:
         f"--user-data-dir={profile_dir}",
         "--window-size=1280,840",
         "--window-position=center",
-        "--app-id=PAI_Studio_Desktop",
-        "--class=PAIStudio",
+        "--app-id=HUGUR_Studio_Desktop",
+        "--class=HUGURStudio",
         "--no-first-run",
         "--no-default-browser-check",
         "--disable-extensions",
@@ -242,7 +247,7 @@ def launch_desktop_app(wait_for_exit: bool = False) -> Tuple[bool, str]:
 
     try:
         proc = subprocess.Popen(app_args, creationflags=flags)
-        msg = f"PAI Studio Desktop opened in native standalone app mode ({os.path.basename(browser_exe)})."
+        msg = f"HUGUR Studio Desktop opened in native standalone app mode ({os.path.basename(browser_exe)})."
     except Exception as exc:
         return False, f"Failed to launch standalone app: {exc}"
 

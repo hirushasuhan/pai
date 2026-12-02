@@ -527,10 +527,10 @@ class TestInteractiveShellADR014(unittest.TestCase):
         # When no model is resident
         with patch("router.ModelRouter.get_live_resident_model", return_value=None):
             banner = get_shell_banner()
-            self.assertIn("Personal Agentic AI (PAI) Interactive Shell", banner)
+            self.assertIn("HUGUR AI Interactive Shell", banner)
             self.assertIn("127.0.0.1:11434", banner)
             self.assertIn("no model loaded yet", banner)
-            self.assertIn("PAI gives the model your computer's date and time", banner)
+            self.assertIn("HUGUR AI gives the model your computer's date and time", banner)
             self.assertIn("Stateless", banner)
             self.assertIn("without prior conversation memory", banner)
 
@@ -556,13 +556,13 @@ class TestInteractiveShellADR014(unittest.TestCase):
           - Preserves existing model, endpoint, offline notice, and stateless declarations (Finding EU).
         """
         banner = get_shell_banner(color_enabled=False)
-        self.assertIn("Personal Agentic AI (PAI) Interactive Shell", banner)
+        self.assertIn("HUGUR AI Interactive Shell", banner)
         self.assertIn(DEVELOPER_CREDIT, banner)
-        self.assertIn("____   _    ___", banner)
-        self.assertIn("|_| /_/   \\_\\___|", banner)
+        self.assertIn("_   _ _   _  ____ _   _ ____", banner)
+        self.assertIn("|_| |_|\\___/ \\____|\\___/|_| \\_\\", banner)
         self.assertIn("Model:", banner)
         self.assertIn("Endpoint: http://127.0.0.1:11434", banner)
-        self.assertIn("Note: PAI gives the model your computer's date and time. It has no web access and its knowledge ends at a training cut-off.", banner)
+        self.assertIn("Note: HUGUR AI gives the model your computer's date and time. It has no web access and its knowledge ends at a training cut-off.", banner)
         self.assertIn("Stateless", banner)
 
     def test_terminal_colors_detection_and_no_escape_bytes_when_piped(self) -> None:
@@ -1053,7 +1053,7 @@ class TestInteractiveShellADR014(unittest.TestCase):
         self.assertNotIn("\033[r", raw)
         # Standard banner printed in outputs
         combined = "\n".join(outputs)
-        self.assertIn("Personal Agentic AI (PAI) Interactive Shell", combined)
+        self.assertIn("HUGUR AI Interactive Shell", combined)
 
     # -------------------------------------------------------------------------
     # 17. Milestone B: Terminal Window Resize Detection
@@ -1108,7 +1108,7 @@ class TestInteractiveShellADR014(unittest.TestCase):
 
         lines_ascii = get_pinned_header_lines(80, color_enabled=False, stream=ascii_stream)
         self.assertEqual(len(lines_ascii), 5)
-        self.assertIn(" ___ ", lines_ascii[0])
+        self.assertIn("____", lines_ascii[0])
         self.assertIn("-", lines_ascii[4])
         for line in lines_ascii:
             self.assertLessEqual(len(line), 80)
@@ -1249,7 +1249,7 @@ class TestInteractiveShellADR014(unittest.TestCase):
             )
             self.assertEqual(code, 0)
             # Startup banner reprinted in outputs
-            self.assertGreaterEqual(sum("Personal Agentic AI (PAI)" in o for o in outputs), 2)
+            self.assertGreaterEqual(sum("HUGUR AI" in o for o in outputs), 2)
 
     # -------------------------------------------------------------------------
     # 21. Milestone B: Thinking Spinner for /chat
