@@ -71,6 +71,8 @@ def update_pai_installation():
         target_pai / "ui",                             # flat ui/
         target_pai / "desktop" / "ui",                 # canonical desktop/ui/
     ]
+    if (target_pai / "index.html").is_file() or (target_pai / "app.js").is_file():
+        ui_destinations.append(target_pai)
 
     for dest in ui_destinations:
         dest.mkdir(parents=True, exist_ok=True)
@@ -123,7 +125,7 @@ def update_pai_installation():
 
     # 4. Refresh Desktop shortcut
     desktop = Path.home() / "Desktop"
-    shortcut_path = desktop / "PAI Studio.lnk"
+    shortcut_path = desktop / "HUGUR Studio.lnk"
     print(f"[+] Verifying Desktop shortcut at: {shortcut_path}")
     
     # Run shortcut creator
@@ -134,7 +136,7 @@ def update_pai_installation():
     except Exception as e:
         print(f"[WARN] Could not refresh shortcut: {e}")
 
-    print("\n[SUCCESS] Desktop PAI Studio software successfully updated!")
+    print("\n[SUCCESS] Desktop HUGUR Studio software successfully updated!")
     return True
 
 if __name__ == "__main__":

@@ -1782,7 +1782,7 @@ def create_physical_model_folder(storage_path: str, model_name: str, model_type:
         }
         (m_dir / "model_manifest.json").write_text(json.dumps(manifest_info, indent=2), encoding="utf-8")
         readme_content = (
-            f"=== PAI Model Workspace ===\n"
+            f"=== HUGUR Model Workspace ===\n"
             f"Model Identifier: {model_name}\n"
             f"Model Type: {model_type}\n"
             f"Target Directory: {target_dir}\n"
@@ -2379,7 +2379,7 @@ def run_local_model_fusion(
         return _execute_local_ollama_query(smart_model, prompt, temperature=temperature, num_ctx=num_ctx, timeout=180.0)
 
     synthesis_prompt = (
-        f"You are the senior deliberative AI judge in PAI Multi-Model Fusion.\n"
+        f"You are the senior deliberative AI judge in HUGUR Multi-Model Fusion.\n"
         f"A fast assistant model provided the following draft answer:\n"
         f"--- PRELIMINARY DRAFT ---\n{fast_text}\n--- END PRELIMINARY DRAFT ---\n\n"
         f"User Query:\n{prompt}\n\n"
@@ -2896,7 +2896,7 @@ class PAIUpdateManager:
                     if manifest_url and str(manifest_url).startswith(("https://", "http://")):
                         m_req = urllib.request.Request(
                             manifest_url,
-                            headers={"User-Agent": f"PAI-Studio-Updater/{self.current_version}", "Accept": "application/json"},
+                            headers={"User-Agent": f"HUGUR-Studio-Updater/{self.current_version}", "Accept": "application/json"},
                         )
                         with urllib.request.urlopen(m_req, timeout=10.0) as m_resp:
                             m_bytes = m_resp.read(1024 * 1024 + 1)
@@ -2924,7 +2924,7 @@ class PAIUpdateManager:
                         try:
                             s_req = urllib.request.Request(
                                 signature_url,
-                                headers={"User-Agent": f"PAI-Studio-Updater/{self.current_version}"},
+                                headers={"User-Agent": f"HUGUR-Studio-Updater/{self.current_version}"},
                             )
                             with urllib.request.urlopen(s_req, timeout=10.0) as s_resp:
                                 s_bytes = s_resp.read(8192)
@@ -2937,7 +2937,7 @@ class PAIUpdateManager:
                     req = urllib.request.Request(
                         download_url,
                         headers={
-                            "User-Agent": f"PAI-Studio-Updater/{self.current_version}",
+                            "User-Agent": f"HUGUR-Studio-Updater/{self.current_version}",
                             "Accept": "*/*",
                         }
                     )
@@ -5538,7 +5538,7 @@ class PAIBridgeHandler(BaseHTTPRequestHandler):
                         return {
                             "success": orch_res.ok,
                             "response": resp_md,
-                            "model": "PAI Desktop Orchestrator",
+                            "model": "HUGUR Desktop Orchestrator",
                             "is_automation": True,
                             "automation_kind": kind,
                             "pending_confirmation": orch_res.pending_action,
@@ -5555,7 +5555,7 @@ class PAIBridgeHandler(BaseHTTPRequestHandler):
                                 "Mouse, keyboard, and screen automation requires **PC Control Mode** to be enabled.\n\n"
                                 "Toggle **PC Control** ON in the chat toolbar above (confirming local mouse/keyboard access) and retry your instruction."
                             ),
-                            "model": "PAI Desktop Orchestrator",
+                            "model": "HUGUR Desktop Orchestrator",
                             "is_automation": True,
                             "automation_kind": "desktop_control",
                             "requires_pc_control": True,
@@ -5579,7 +5579,7 @@ class PAIBridgeHandler(BaseHTTPRequestHandler):
                     return {
                         "success": orch_res.ok,
                         "response": resp_md,
-                        "model": "PAI Desktop Orchestrator",
+                        "model": "HUGUR Desktop Orchestrator",
                         "is_automation": True,
                         "automation_kind": "desktop_control",
                         "pending_confirmation": orch_res.pending_action,
@@ -5620,7 +5620,7 @@ class PAIBridgeHandler(BaseHTTPRequestHandler):
                 return {
                     "success": True,
                     "response": resp_md,
-                    "model": "PAI PC Automation Assistant",
+                    "model": "HUGUR PC Automation Assistant",
                     "is_automation": True,
                     "automation_kind": kind,
                 }
@@ -6122,7 +6122,7 @@ class PAIBridgeHandler(BaseHTTPRequestHandler):
                         rectified_text = (
                             "The current President of the United States is Donald J. Trump. "
                             "He assumed office as the 47th President on January 20, 2025, alongside Vice President JD Vance. "
-                            "\n\n*(Verified via PAI Real-Time Web Grounding & Truth Arbiter)*"
+                            "\n\n*(Verified via HUGUR Real-Time Web Grounding & Truth Arbiter)*"
                         )
                         break
                 elif "president" in norm_prompt and any(u in norm_prompt for u in ("sri lanka", "lanka")):
@@ -6130,7 +6130,7 @@ class PAIBridgeHandler(BaseHTTPRequestHandler):
                         rectified_text = (
                             "The current President of Sri Lanka is Anura Kumara Dissanayake, "
                             "who was elected as the 9th Executive President in September 2024. "
-                            "\n\n*(Verified via PAI Real-Time Web Grounding & Truth Arbiter)*"
+                            "\n\n*(Verified via HUGUR Real-Time Web Grounding & Truth Arbiter)*"
                         )
                         break
                 elif "prime minister" in norm_prompt and any(u in norm_prompt for u in ("uk", "united kingdom", "u.k.", "britain")):
@@ -6138,7 +6138,7 @@ class PAIBridgeHandler(BaseHTTPRequestHandler):
                         rectified_text = (
                             "The current Prime Minister of the United Kingdom is Keir Starmer, "
                             "who took office in July 2024. "
-                            "\n\n*(Verified via PAI Real-Time Web Grounding & Truth Arbiter)*"
+                            "\n\n*(Verified via HUGUR Real-Time Web Grounding & Truth Arbiter)*"
                         )
                         break
 
@@ -6148,19 +6148,19 @@ class PAIBridgeHandler(BaseHTTPRequestHandler):
                     rectified_text = (
                         "The current President of Sri Lanka is Anura Kumara Dissanayake, "
                         "who was elected as the 9th Executive President in September 2024. "
-                        "\n\n*(Verified via PAI Real-Time Web Grounding & Truth Arbiter)*"
+                        "\n\n*(Verified via HUGUR Real-Time Web Grounding & Truth Arbiter)*"
                     )
                 elif "president" in norm_prompt and any(u in norm_prompt for u in ("us", "united states", "u.s.", "america")):
                     rectified_text = (
                         "The current President of the United States is Donald J. Trump. "
                         "He assumed office as the 47th President on January 20, 2025, alongside Vice President JD Vance. "
-                        "\n\n*(Verified via PAI Real-Time Web Grounding & Truth Arbiter)*"
+                        "\n\n*(Verified via HUGUR Real-Time Web Grounding & Truth Arbiter)*"
                     )
                 elif "prime minister" in norm_prompt and any(u in norm_prompt for u in ("uk", "united kingdom", "u.k.", "britain")):
                     rectified_text = (
                         "The current Prime Minister of the United Kingdom is Keir Starmer, "
                         "who took office in July 2024. "
-                        "\n\n*(Verified via PAI Real-Time Web Grounding & Truth Arbiter)*"
+                        "\n\n*(Verified via HUGUR Real-Time Web Grounding & Truth Arbiter)*"
                     )
 
             if not rectified_text and grounding_citations:
@@ -6169,7 +6169,7 @@ class PAIBridgeHandler(BaseHTTPRequestHandler):
                 rectified_text = (
                     f"Based on verified real-time sources ({top_title}):\n\n"
                     f"{top_snip}\n\n"
-                    f"*(Verified via PAI Real-Time Web Grounding & Truth Arbiter)*"
+                    f"*(Verified via HUGUR Real-Time Web Grounding & Truth Arbiter)*"
                 )
 
             if rectified_text:
@@ -6182,7 +6182,7 @@ class PAIBridgeHandler(BaseHTTPRequestHandler):
                         verdict="VERIFIED",
                         confidence=0.96,
                         citations=grounding_citations[:2],
-                        notes="Deterministically verified by PAI Truth Arbiter against live web ground truth.",
+                        notes="Deterministically verified by HUGUR Truth Arbiter against live web ground truth.",
                     )
                 ]
                 factcheck_score = calculate_information_trust_score(
@@ -6201,10 +6201,10 @@ class PAIBridgeHandler(BaseHTTPRequestHandler):
                 ]
                 trust_pct = int(round(factcheck_score * 100))
                 factcheck_report = (
-                    "Live Verification Audit (PAI Truth Arbiter v2):\n"
+                    "Live Verification Audit (HUGUR Truth Arbiter v2):\n"
                     f"  [VERIFIED] Trust: {trust_pct}% (Confidence: 0.96)\n"
                     f"  Statement: {rectified_text.splitlines()[0]}\n"
-                    f"  Notes: Deterministically verified by PAI Truth Arbiter against live web ground truth."
+                    f"  Notes: Deterministically verified by HUGUR Truth Arbiter against live web ground truth."
                 )
 
         def _safe_asdict(val: Any) -> Any:
@@ -6349,7 +6349,7 @@ def run_bridge_server():
     prints PAI_BRIDGE_READY JSON marker on stdout for Tauri/launcher discovery.
     """
     global PORT
-    parser = argparse.ArgumentParser(description="PAI Desktop Bridge Server")
+    parser = argparse.ArgumentParser(description="HUGUR Desktop Bridge Server")
     parser.add_argument("--port", type=int, default=PORT, help="Port to bind (0 for ephemeral)")
     args, _unknown = parser.parse_known_args()
     PORT = args.port
@@ -6366,7 +6366,7 @@ def run_bridge_server():
     # FINDING-01: Readiness marker for Tauri/desktop_launcher port discovery (no token in stdout)
     print(f'PAI_BRIDGE_READY {{"port": {actual_port}}}', flush=True)
     print(f"================================================================================")
-    print(f"PAI DESKTOP BRIDGE SERVER ACTIVE ON http://{HOST}:{actual_port}")
+    print(f"HUGUR DESKTOP BRIDGE SERVER ACTIVE ON http://{HOST}:{actual_port}")
     print(f"Strict loopback binding verified (Threat T21 Compliant).")
     print(f"================================================================================")
     try:

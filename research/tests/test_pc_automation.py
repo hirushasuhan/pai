@@ -235,7 +235,7 @@ class TestPCAutomation(unittest.TestCase):
             self.assertTrue(res_wa.get("success"))
             self.assertTrue(res_wa.get("is_automation"))
             self.assertEqual(res_wa.get("automation_kind"), "whatsapp")
-            self.assertIn(res_wa.get("model"), ("PAI PC Automation Assistant", "PAI Desktop Orchestrator"))
+            self.assertIn(res_wa.get("model"), ("HUGUR PC Automation Assistant", "HUGUR Desktop Orchestrator"))
             self.assertIn("WhatsApp Automation", res_wa.get("response", ""))
             self.assertIsNotNone(res_wa.get("pending_confirmation"))
 

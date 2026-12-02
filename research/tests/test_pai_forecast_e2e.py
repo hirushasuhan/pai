@@ -43,7 +43,7 @@ class TestPaiForecastE2E(unittest.TestCase):
 
         self.assertEqual(exit_code, 0)
         out = stdout.getvalue()
-        self.assertIn("PAI FORECAST: series_trend.csv", out)
+        self.assertIn("HUGUR FORECAST: series_trend.csv", out)
         self.assertIn("Holt Linear Trend", out)
         self.assertIn("Backtest Window:", out)
         self.assertIn("80% Interval", out)

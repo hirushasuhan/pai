@@ -733,7 +733,7 @@ class TestInteractiveShellADR014(unittest.TestCase):
         falling prey to substring false positives (quicksort, author, underscore, scoreboard)
         or technical tool/command parameters (Finding FA: temperature parameter, forecast command, weather api).
         Appends the deterministic notice:
-        'PAI is offline. This answer comes from the model's training data and may be outdated. It was not checked against the internet.'
+        'HUGUR is offline. This answer comes from the model's training data and may be outdated. It was not checked against the internet.'
         """
         import argparse
         from pai import cmd_chat, is_time_sensitive_prompt, TIME_SENSITIVE_NOTICE
@@ -1873,7 +1873,7 @@ class TestInteractiveShellADR014(unittest.TestCase):
         clear_session_history()
 
     def test_shell_terminal_title_and_compact_prompt(self) -> None:
-        """Asserts set_terminal_title emits OSC 0 and compact prompt header contains PAI and model."""
+        """Asserts set_terminal_title emits OSC 0 and compact prompt header contains HUGUR and model."""
         from shell import set_terminal_title, get_compact_prompt_header
 
         stream = DummyStream()
@@ -1881,7 +1881,7 @@ class TestInteractiveShellADR014(unittest.TestCase):
         self.assertIn("\033]0;Test Title\007", stream.getvalue())
 
         hdr = get_compact_prompt_header(color_enabled=False)
-        self.assertIn("PAI", hdr)
+        self.assertIn("HUGUR", hdr)
         self.assertIn("Hirusha Suhan", hdr)
         self.assertIn("┌──[", hdr)
 
@@ -2640,7 +2640,7 @@ console.log('CCTV Drone Weapons Active');
 
         team = MultiAgentTeam()
         summary = team.get_roster_summary()
-        self.assertIn("PAI Autonomous AI Engineering Team", summary)
+        self.assertIn("HUGUR Autonomous AI Engineering Team", summary)
         self.assertIn("FIPA-ACL Standard", summary)
         self.assertIn("project_manager", summary)
         self.assertIn("senior_developer", summary)

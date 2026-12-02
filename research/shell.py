@@ -350,7 +350,7 @@ def switch_active_model(target_model_str: str, stream=sys.stdout) -> Tuple[bool,
             _active_model_override = target_model_str
             os.environ["PAI_ACTIVE_MODEL"] = target_model_str
             ver = get_install_root_version()
-            set_terminal_title(f"PAI {ver} | Model: {target_model_str} [Cloud] | Developed by Hirusha Suhan", stream)
+            set_terminal_title(f"HUGUR {ver} | Model: {target_model_str} [Cloud] | Developed by Hirusha Suhan", stream)
             return True, f"Active model switched to cloud model '{target_model_str}'"
     except Exception:
         pass
@@ -365,7 +365,7 @@ def switch_active_model(target_model_str: str, stream=sys.stdout) -> Tuple[bool,
     os.environ["PAI_ACTIVE_MODEL"] = resolved
 
     ver = get_install_root_version()
-    set_terminal_title(f"PAI {ver} | Model: {resolved} | Developed by Hirusha Suhan", stream)
+    set_terminal_title(f"HUGUR {ver} | Model: {resolved} | Developed by Hirusha Suhan", stream)
     return True, f"Active model switched to '{resolved}'"
 
 
@@ -936,7 +936,7 @@ def get_compact_prompt_header(color_enabled: bool = False, install_root: Optiona
     """Returns compact status bar displayed immediately above the prompt."""
     ver = get_install_root_version(install_root)
     model_name = get_resident_model_name()
-    status_text = f" PAI {ver} | Model: {model_name} | Hirusha Suhan "
+    status_text = f" HUGUR {ver} | Model: {model_name} | Hirusha Suhan "
     bar = f"┌──[{status_text}]"
     return colorize(bar, DIM, color_enabled)
 
@@ -2545,7 +2545,7 @@ def create_project_scaffold(
                     "Open `index.html` in any modern web browser (Chrome, Edge, Firefox).\n"
                 )
             else:
-                readme_body = f"# {title}\n\nProject initialized by PAI.\n\n## Getting Started\nOpen `index.html` in your web browser to run the project.\n"
+                readme_body = f"# {title}\n\nProject initialized by HUGUR.\n\n## Getting Started\nOpen `index.html` in your web browser to run the project.\n"
             readme_md.write_text(readme_body, encoding="utf-8")
             created_files.append("README.md")
 
@@ -2570,7 +2570,7 @@ def create_project_scaffold(
 
         if not readme_md.exists():
             readme_md.write_text(
-                f"# {title}\n\nProject initialized by PAI.\n\n## Run\n```bash\npython main.py\n```\n",
+                f"# {title}\n\nProject initialized by HUGUR.\n\n## Run\n```bash\npython main.py\n```\n",
                 encoding="utf-8"
             )
             created_files.append("README.md")
@@ -2587,7 +2587,7 @@ def create_project_scaffold(
 
         if not readme_md.exists():
             readme_md.write_text(
-                f"# {title}\n\nProject initialized by PAI.\nDescription: {project_type_or_prompt or 'New project'}\n",
+                f"# {title}\n\nProject initialized by HUGUR.\nDescription: {project_type_or_prompt or 'New project'}\n",
                 encoding="utf-8"
             )
             created_files.append("README.md")
@@ -3847,7 +3847,7 @@ def run_interactive_shell(
     current_dims = get_terminal_dimensions()
     ver = get_install_root_version()
     model_name = get_resident_model_name()
-    set_terminal_title(f"PAI {ver} | Model: {model_name} | Developed by Hirusha Suhan", stream)
+    set_terminal_title(f"HUGUR {ver} | Model: {model_name} | Developed by Hirusha Suhan", stream)
 
     os.environ["PAI_SHELL_ACTIVE"] = "1"
     try:

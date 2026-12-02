@@ -347,11 +347,16 @@ def check_and_apply_pending() -> bool:
                     ui_targets = [pai_dir / "ui"]
                     if (pai_dir / "desktop").is_dir():
                         ui_targets.append(pai_dir / "desktop" / "ui")
+                    if (pai_dir / "index.html").is_file() or (pai_dir / "app.js").is_file():
+                        ui_targets.append(pai_dir)
                     for d in ui_targets:
                         _copy_if_different(src_f, d / fname)
             ui_assets_src = pai_dir / "ui" / "assets"
-            if ui_assets_src.is_dir() and (pai_dir / "desktop" / "ui").is_dir():
-                shutil.copytree(ui_assets_src, pai_dir / "desktop" / "ui" / "assets", dirs_exist_ok=True)
+            if ui_assets_src.is_dir():
+                if (pai_dir / "desktop" / "ui").is_dir():
+                    shutil.copytree(ui_assets_src, pai_dir / "desktop" / "ui" / "assets", dirs_exist_ok=True)
+                if (pai_dir / "assets").is_dir():
+                    shutil.copytree(ui_assets_src, pai_dir / "assets", dirs_exist_ok=True)
 
             # Sync backend launcher, bridge, and applicator to desktop/ if present
             if (pai_dir / "desktop").is_dir():

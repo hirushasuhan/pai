@@ -840,7 +840,7 @@ def cmd_calibrate(args: argparse.Namespace) -> int:
         "calibrated_profiles": {},
     }
 
-    print(f"Initiating PAI Calibration on {existing_prof['machine_id']} ({num_runs} cold runs each)...")
+    print(f"Initiating HUGUR Calibration on {existing_prof['machine_id']} ({num_runs} cold runs each)...")
 
     def unload(m_name: str) -> None:
         try:
@@ -1087,7 +1087,7 @@ def _truncate_repetitive_loops(text: str) -> str:
     pattern = re.compile(r"((?:[^\n.!?]{10,300}[.!?]?\s*))\1{3,}", re.IGNORECASE)
     def _repl(match: re.Match) -> str:
         unit = match.group(1).strip()
-        return f"{unit} {unit}\n\n[PAI: repetitive output loop detected and truncated]"
+        return f"{unit} {unit}\n\n[HUGUR: repetitive output loop detected and truncated]"
 
     collapsed = pattern.sub(_repl, text)
     if len(collapsed) < len(text) * 0.7:
@@ -1097,7 +1097,7 @@ def _truncate_repetitive_loops(text: str) -> str:
     line_pattern = re.compile(r"(([^\n]{8,}\n))\1{3,}", re.IGNORECASE)
     def _line_repl(match: re.Match) -> str:
         line = match.group(1).strip()
-        return f"{line}\n{line}\n\n[PAI: repetitive output loop detected and truncated]\n"
+        return f"{line}\n{line}\n\n[HUGUR: repetitive output loop detected and truncated]\n"
 
     collapsed = line_pattern.sub(_line_repl, collapsed)
     return collapsed
@@ -2139,7 +2139,7 @@ def cmd_analyze(args) -> int:
     else:
         clean_target = sanitize_terminal_output(os.path.abspath(target_folder))
         print("=" * 64)
-        print("                PAI CODEBASE ANALYSIS REPORT")
+        print("                HUGUR CODEBASE ANALYSIS REPORT")
         print("=" * 64)
         print(f"Target Folder        : {clean_target}")
         print(f"Analyzed Files       : {len(report.items)} files ({report.total_bytes} bytes)")
@@ -2702,7 +2702,7 @@ def cmd_docs(args) -> int:
     else:
         clean_file_path = sanitize_terminal_output(os.path.abspath(target_file))
         print("=" * 64)
-        print("                PAI DOCUMENT ANALYSIS REPORT")
+        print("                HUGUR DOCUMENT ANALYSIS REPORT")
         print("=" * 64)
         print(f"Target Document      : {clean_file_path}")
         print(f"Document Type        : {ext_lower}")
@@ -3002,7 +3002,7 @@ def cmd_forecast(args) -> int:
         return 0
 
     print("\n" + "=" * 65)
-    print(f"PAI FORECAST: {report.series_name} ({report.total_points} points, {report.frequency})")
+    print(f"HUGUR FORECAST: {report.series_name} ({report.total_points} points, {report.frequency})")
     print(f"Date Range: {report.date_range[0]} to {report.date_range[1]}")
     if report.data_warnings:
         print(f"Warnings: {'; '.join(report.data_warnings)}")
@@ -3035,7 +3035,7 @@ def cmd_forecast(args) -> int:
 
 # Finding ES (Layer 3): Deterministic time-sensitive notice and keyword heuristic
 TIME_SENSITIVE_NOTICE = (
-    "PAI is offline. This answer comes from the model's training data and may be outdated. "
+    "HUGUR is offline. This answer comes from the model's training data and may be outdated. "
     "It was not checked against the internet."
 )
 
@@ -3563,7 +3563,7 @@ def cmd_memory(args: argparse.Namespace) -> int:
             serializable = {k: [asdict(e) for e in v] for k, v in mems.items()}
             print(json.dumps(serializable, indent=2))
         else:
-            print("=== PAI Persistent Auto-Memory ===")
+            print("=== HUGUR Persistent Auto-Memory ===")
             has_any = False
             for cat, entries in mems.items():
                 if entries:
@@ -3631,7 +3631,7 @@ def cmd_voice(args: argparse.Namespace) -> int:
         if getattr(args, "json", False):
             print(json.dumps(asdict(prof), indent=2))
         else:
-            print("=== PAI Writing Voice Profile ===")
+            print("=== HUGUR Writing Voice Profile ===")
             print(f"User ID: {prof.user_id} (Analyzed samples: {prof.sample_count})")
             print(f"Mean Sentence Length: {prof.metrics.mean_sentence_length} words (stdev: ±{prof.metrics.stdev_sentence_length})")
             print(f"Contraction Rate: {prof.metrics.contraction_rate_per_100}% | Vocabulary Richness (TTR): {prof.metrics.type_token_ratio}")
@@ -3688,7 +3688,7 @@ def cmd_cowork(args: argparse.Namespace) -> int:
         if getattr(args, "json", False):
             print(json.dumps([asdict(t) for t in tasks], indent=2))
         else:
-            print("=== PAI Cowork Tasks ===")
+            print("=== HUGUR Cowork Tasks ===")
             if not tasks:
                 print("No cowork tasks found. Create one using 'pai cowork new --title \"...\" --goal \"...\"'")
             for t in tasks:
@@ -3758,7 +3758,7 @@ def cmd_council(args: argparse.Namespace) -> int:
     models_list = [m.strip() for m in models_arg.split(",") if m.strip()] if models_arg else None
 
     if not getattr(args, "json", False) and os.environ.get("PAI_SHELL_ACTIVE") != "1":
-        print(f"🏛️ Convening PAI Model Council...")
+        print(f"🏛️ Convening HUGUR Model Council...")
 
     runner = ModelCouncilRunner()
     result = runner.run(prompt=prompt, models=models_list)

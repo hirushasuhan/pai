@@ -848,7 +848,7 @@ function setupPcControlBar() {
         badge: "Desktop Control",
         badgeTone: "warn",
         message:
-          "PAI will be allowed to inspect Windows UI elements and control mouse/keyboard on your desktop.",
+          "HUGUR AI will be allowed to inspect Windows UI elements and control mouse/keyboard on your desktop.",
         safety:
           "Safety: Outbound Send actions always pause for Approve & Send, and moving your mouse to the top-left corner (0,0) triggers an immediate emergency stop.",
         confirmText: "Enable PC Control",
@@ -1209,12 +1209,12 @@ function createNewChatSession(render = true) {
   messagesList.innerHTML = `
     <div class="message assistant welcome">
       <div class="msg-header">
-        <span class="avatar-badge">PAI</span>
-        <span class="msg-author">Personal Agentic AI Assistant</span>
+        <span class="avatar-badge">HUGUR</span>
+        <span class="msg-author">HUGUR AI Assistant</span>
         <span class="msg-time">Just now</span>
       </div>
       <div class="msg-body">
-        <p>Hello! I am your native <strong>Personal Agentic AI</strong> companion.</p>
+        <p>Hello! I am your native <strong>HUGUR AI</strong> companion.</p>
         <p>I can solve complex coding problems, manage project files, orchestrate an autonomous 7-role AI engineering team, verify claims against real-time web knowledge, and synthesize images.</p>
       </div>
     </div>
@@ -1245,12 +1245,12 @@ function loadSessionMessages(session) {
     messagesList.innerHTML = `
       <div class="message assistant welcome">
         <div class="msg-header">
-          <span class="avatar-badge">PAI</span>
-          <span class="msg-author">Personal Agentic AI Assistant</span>
+          <span class="avatar-badge">HUGUR</span>
+          <span class="msg-author">HUGUR AI Assistant</span>
           <span class="msg-time">Just now</span>
         </div>
         <div class="msg-body">
-          <p>Hello! I am your native <strong>Personal Agentic AI</strong> companion.</p>
+          <p>Hello! I am your native <strong>HUGUR AI</strong> companion.</p>
           <p>I can solve complex coding problems, manage project files, orchestrate an autonomous 7-role AI engineering team, verify claims against real-time web knowledge, and synthesize images.</p>
         </div>
       </div>
@@ -1552,8 +1552,8 @@ function setupChat() {
       messagesList.innerHTML = `
         <div class="message assistant welcome">
           <div class="msg-header">
-            <span class="avatar-badge">PAI</span>
-            <span class="msg-author">Personal Agentic AI Assistant</span>
+            <span class="avatar-badge">HUGUR</span>
+            <span class="msg-author">HUGUR AI Assistant</span>
             <span class="msg-time">Just now</span>
           </div>
           <div class="msg-body">
@@ -2343,8 +2343,8 @@ function appendAssistantPlaceholder(id, isTeam = false) {
   const msg = document.createElement("div");
   msg.className = "message assistant";
   msg.id = id;
-  const title = isTeam ? "Autonomous AI Team (4 Roles)" : "PAI Assistant";
-  const badge = isTeam ? "TEAM" : "PAI";
+  const title = isTeam ? "Autonomous AI Team (4 Roles)" : "HUGUR Assistant";
+  const badge = isTeam ? "TEAM" : "HUGUR";
   const statusNote = isTeam ? "Reviewing codebase, planning WBS & synthesizing code..." : "Thinking & grounding...";
 
   msg.innerHTML = `
@@ -3667,7 +3667,7 @@ function setupTeam() {
       <div class="fipa-msg-card inform">
         <div class="fipa-header">
           <span class="fipa-badge">COORDINATOR</span>
-          <span class="fipa-agents">PAI MultiAgentTeam &rarr; Engine</span>
+          <span class="fipa-agents">HUGUR MultiAgentTeam &rarr; Engine</span>
         </div>
         <div class="fipa-body">Reviewing existing project codebase and initiating IEEE / FIPA-ACL collaborative sprint for: "${escapeHtml(task)}"...</div>
       </div>
@@ -4277,7 +4277,7 @@ function setupMcpForm() {
       title: "Register MCP Server",
       badge: "MCP",
       badgeTone: "warn",
-      message: `Register "${name}" (${transport.toUpperCase()}) with PAI's capability firewall?`,
+      message: `Register "${name}" (${transport.toUpperCase()}) with HUGUR's capability firewall?`,
       safetyNote: `Command/Endpoint: ${command}${readOnly ? " [Read-Only]" : ""}${lockdownMode ? " [Lockdown]" : ""}`,
       confirmText: "Approve & Save",
       cancelText: "Cancel",
@@ -6246,7 +6246,7 @@ function openApiKeyModal(pId, pData) {
     if (linkInfo) {
       helpEl.innerHTML = `Need a key? Get one for free at <a href="${linkInfo.url}" target="_blank" rel="noopener noreferrer" style="color: #38bdf8; text-decoration: underline;">${linkInfo.name}</a>.`;
     } else {
-      helpEl.textContent = "Your API key is securely stored in your local PAI configuration.";
+      helpEl.textContent = "Your API key is encrypted and stored in your local HUGUR configuration.";
     }
   }
 
@@ -7396,7 +7396,7 @@ function setupSettings() {
       if (val === "tray") {
         showToast("Window will minimize to Windows System Tray on close", "info", "Background Execution");
       } else {
-        showToast("Window will quit PAI completely on close", "info", "Exit Mode");
+        showToast("Window will quit HUGUR Studio completely on close", "info", "Exit Mode");
       }
     });
   });
@@ -7842,7 +7842,7 @@ async function simulateSoftwareUpdateFlow() {
       const tag = document.getElementById("callout-version-tag");
       const notes = document.getElementById("callout-release-notes");
       if (tag) tag.textContent = `v${data.latest_version || "1.4.3"} Available (${data.release_name || "Preview Build"})`;
-      if (notes) notes.textContent = data.release_notes || "A new verified release is available for Personal Agentic AI.";
+      if (notes) notes.textContent = data.release_notes || "A new verified release is available for HUGUR AI.";
     }
 
     openSoftwareUpdateModal();
@@ -7865,7 +7865,7 @@ function minimizeSoftwareUpdateModal() {
     delete floatingWidget.dataset.dismissed;
   }
   if (headerPill) headerPill.classList.remove("hidden");
-  showToast("PAI update is downloading in the background. You can continue working.", "info", "Background Update", 4000);
+  showToast("HUGUR update is downloading in the background. You can continue working.", "info", "Background Update", 4000);
 
   if (!updatePollingTimer) {
     startSoftwareUpdateDownload({ minimize: true });
@@ -7887,7 +7887,7 @@ async function pauseSoftwareUpdateDownload() {
     if (data.success) {
       isSoftwareUpdatePaused = true;
       updatePauseUI(true);
-      showToast("PAI update download paused.", "info", "Download Paused");
+      showToast("HUGUR update download paused.", "info", "Download Paused");
     } else {
       showToast(data.error || "Could not pause download", "warning");
     }
@@ -7903,7 +7903,7 @@ async function resumeSoftwareUpdateDownload() {
     if (data.success) {
       isSoftwareUpdatePaused = false;
       updatePauseUI(false);
-      showToast("Resuming PAI update download...", "info", "Download Resumed");
+      showToast("Resuming HUGUR update download...", "info", "Download Resumed");
     } else {
       showToast(data.error || "Could not resume download", "warning");
     }
@@ -7985,7 +7985,7 @@ async function cancelSoftwareUpdateDownload() {
       `;
     }
 
-    showToast("PAI update download cancelled.", "info", "Download Cancelled");
+    showToast("HUGUR update download cancelled.", "info", "Download Cancelled");
   } catch (err) {
     showToast(`Error cancelling download: ${err.message}`, "error");
   }
@@ -8036,7 +8036,7 @@ async function startSoftwareUpdateDownload(options = {}) {
   if (headerPill) headerPill.classList.remove("hidden");
 
   // Immediate responsive UI feedback so user never sees a stuck 0% state
-  if (floatingTitle) floatingTitle.textContent = `Downloading PAI v${targetVer}...`;
+  if (floatingTitle) floatingTitle.textContent = `Downloading HUGUR v${targetVer}...`;
   if (floatingPct) floatingPct.textContent = "3%";
   if (floatingBar) floatingBar.style.width = "3%";
   if (floatingBytes) floatingBytes.textContent = "Connecting... • ~2.3 MB";
@@ -8052,7 +8052,7 @@ async function startSoftwareUpdateDownload(options = {}) {
   if (shouldMinimize) {
     const updateModal = document.getElementById("update-modal");
     if (updateModal) updateModal.classList.add("hidden");
-    showToast("PAI update is downloading in the background. You can continue working.", "info", "Background Update", 4000);
+    showToast("HUGUR update is downloading in the background. You can continue working.", "info", "Background Update", 4000);
   } else {
     showToast("Downloading update payload. You can minimize to background and continue working.", "info", "Download Started", 4500);
   }
@@ -8813,7 +8813,7 @@ function setupDesktopContextMenu() {
               <div class="fipa-msg-card inform">
                 <div class="fipa-header">
                   <span class="fipa-badge">COORDINATOR</span>
-                  <span class="fipa-agents">PAI MultiAgentTeam &rarr; Cowork Task #${taskId}</span>
+                  <span class="fipa-agents">HUGUR MultiAgentTeam &rarr; Cowork Task #${taskId}</span>
                 </div>
                 <div class="fipa-body">Initiating collaborative sprint for Task #${taskId}: "${escapeHtml(title)}" across 7 engineering roles...</div>
               </div>

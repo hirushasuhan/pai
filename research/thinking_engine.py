@@ -362,7 +362,7 @@ def format_cognitive_system_prompt(
     history_context: str = "",
     user_voice_profile: str = "",
     oververbosity: int = 3,
-    active_model: str = "PAI",
+    active_model: str = "HUGUR",
 ) -> str:
     """Assembles an Anthropic-grade modular XML cognitive system prompt.
 
@@ -392,7 +392,7 @@ def format_cognitive_system_prompt(
 
     prompt_lines = [
         "<pai_cognitive_core>",
-        f"You are Personal Agentic AI (PAI), an intelligent, privacy-first personal assistant and autonomous engineering system powered by {active_model}.",
+        f"You are HUGUR AI, an intelligent, privacy-first personal assistant and autonomous engineering system powered by {active_model}.",
         "",
         "<operational_parameters>",
         f"- System Clock: {clock_context}",

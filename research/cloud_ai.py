@@ -908,7 +908,7 @@ def list_available_cloud_models() -> List[Dict[str, Any]]:
         items.append({
             "model": vm_id,
             "provider": "virtual",
-            "display_provider": "PAI Virtual Model",
+            "display_provider": "HUGUR Virtual Model",
             "provider_url": "",
             "model_type": "chat",
             "has_key": True,
@@ -1490,7 +1490,7 @@ def _execute_single_cloud_request(
 
 def run_model_fusion(
     prompt: str,
-    system_prompt: str = "You are Personal Agentic AI (PAI), a helpful and precise assistant.",
+    system_prompt: str = "You are HUGUR AI, a helpful and precise assistant.",
     temperature: float = 0.3,
     max_tokens: int = 2048,
     timeout: float = 45.0,
@@ -1535,7 +1535,7 @@ def run_model_fusion(
         draft_blocks.append(f"### Draft {idx} [From {source}]:\n{content}\n")
 
     judge_prompt = (
-        f"You are the Chief Intelligence Judge of Personal Agentic AI (PAI).\n"
+        f"You are the Chief Intelligence Judge of HUGUR AI.\n"
         f"The user asked:\n\"{prompt}\"\n\n"
         f"A panel of independent free AI models provided the following candidate drafts:\n\n"
         f"{chr(10).join(draft_blocks)}\n\n"
@@ -1555,7 +1555,7 @@ def run_model_fusion(
 
 def query_cloud_ai(
     prompt: str,
-    system_prompt: str = "You are Personal Agentic AI (PAI), a helpful and precise assistant.",
+    system_prompt: str = "You are HUGUR AI, a helpful and precise assistant.",
     model: Optional[str] = None,
     provider: Optional[str] = None,
     temperature: float = 0.3,

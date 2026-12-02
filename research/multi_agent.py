@@ -700,7 +700,7 @@ class MultiAgentTeam:
     def get_roster_summary(self) -> str:
         """Returns standard ASCII table of team members and model assignments."""
         lines = [
-            "┌──[ PAI Autonomous AI Engineering Team (FIPA-ACL Standard) ]──────────────────",
+            "┌──[ HUGUR Autonomous AI Engineering Team (FIPA-ACL Standard) ]────────────────",
             "│ Role                 Title                                Assigned Model",
             "├──────────────────────────────────────────────────────────────────────────────"
         ]
