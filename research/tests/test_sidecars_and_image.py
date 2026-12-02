@@ -234,7 +234,7 @@ class TestTernaryBonsaiAndImageGeneration(unittest.TestCase):
             # 6. Parity: _get_active_sidecar_manager picks up configured custom models_path & set_model_storage_path accepts valid paths
             custom_p = str(Path(td) / "ActiveCustom")
             Path(custom_p).mkdir(parents=True, exist_ok=True)
-            with patch.object(bridge_server, "get_pai_config_path", return_value=Path(td) / "desktop_config.json"):
+            with patch.dict(os.environ, {"PAI_CONFIG_DIR": td, "PAI_DISABLE_WINREG": "1"}):
                 self.assertTrue(bridge_server.set_model_storage_path(custom_p))
             with patch.object(bridge_server, "get_model_storage_path", return_value=custom_p):
                 active_mgr = bridge_server._get_active_sidecar_manager()
@@ -523,6 +523,7 @@ class TestTernaryBonsaiAndImageGeneration(unittest.TestCase):
                 return st_code, raw
 
             with tempfile.TemporaryDirectory() as td, \
+                 patch.dict(os.environ, {"PAI_CONFIG_DIR": td, "PAI_DISABLE_WINREG": "1"}), \
                  patch("pathlib.Path.home", return_value=Path(td)), \
                  patch.object(bridge_server, "is_internet_enabled", return_value=True), \
                  patch.object(bridge_server, "get_provider_key", return_value=""), \
@@ -624,6 +625,45 @@ class TestTernaryBonsaiAndImageGeneration(unittest.TestCase):
         self.assertIn("Not enough free memory", friendly)
         self.assertNotIn("ggml_cuda_init", friendly)
         self.assertNotIn("alice", friendly)
+
+    def test_storage_root_recovery_and_extra_roots_preserve_installed_models(self) -> None:
+        import json
+        repo_root = str(Path(__file__).resolve().parent.parent.parent)
+        if repo_root not in sys.path:
+            sys.path.insert(0, repo_root)
+        from desktop import bridge_server
+
+        with tempfile.TemporaryDirectory() as td, \
+             patch.dict(os.environ, {"PAI_CONFIG_DIR": td, "PAI_DISABLE_WINREG": "1"}), \
+             patch("pathlib.Path.home", return_value=Path(td)), \
+             patch.object(bridge_server, "_is_ephemeral_temp_path", return_value=False):
+            saved_dir = Path(td) / "SavedAI"
+            gguf_dir = saved_dir / "pai_gguf"
+            img_dir = saved_dir / "pai_image"
+            gguf_dir.mkdir(parents=True)
+            img_dir.mkdir(parents=True)
+            (gguf_dir / "Ternary-Bonsai-2.5-27B-Q2_0.gguf").write_bytes(b"GGUF")
+            (gguf_dir / "Ternary-Bonsai-2.5-27B-PTQ1_0.gguf").write_bytes(b"GGUF")
+            (img_dir / "sd_xl_turbo_1.0_fp16.safetensors").write_bytes(b"SAFETENSORS")
+            (img_dir / "sd_turbo.safetensors").write_bytes(b"SAFETENSORS")
+
+            # Seed desktop_config.json with a broken/deleted models_path + valid known_storage_roots
+            cfg_p = bridge_server.get_pai_config_path()
+            cfg_p.write_text(json.dumps({
+                "models_path": str(Path(td) / "DeletedDriveOrTemp"),
+                "known_storage_roots": [str(saved_dir)],
+            }), encoding="utf-8")
+
+            # 1. Self-heals to saved_dir automatically
+            self.assertEqual(Path(bridge_server.get_model_storage_path()).resolve(), saved_dir.resolve())
+
+            # 2. Recommended catalog marks all installed GGUF + local image models as is_installed=True
+            with patch("urllib.request.urlopen", side_effect=OSError("offline")), \
+                 patch.object(local_sidecars, "assess_model_hardware_fit", return_value=SimpleNamespace(to_dict=lambda: {"fit_mode": "OK", "advisory": "ok"})):
+                recs = bridge_server.load_recommended_catalog()
+            by_tag = {r["tag"].lower(): r for r in recs}
+            for tag in ("ternary-bonsai-2.5-27b-q2_0", "ternary-bonsai-2.5-27b-ptq1_0", "sdxl-turbo", "sd-turbo"):
+                self.assertTrue(by_tag[tag]["is_installed"], f"Expected {tag} to show installed")
 
 
 if __name__ == "__main__":

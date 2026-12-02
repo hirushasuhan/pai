@@ -73,9 +73,65 @@ fn set_close_behavior(to_tray: bool, state: tauri::State<AppState>) {
     }
 }
 
+#[cfg(windows)]
+fn apply_native_titlebar_theme(window: &tauri::WebviewWindow, dark: bool) {
+    #[link(name = "dwmapi")]
+    extern "system" {
+        fn DwmSetWindowAttribute(
+            hwnd: *mut std::ffi::c_void,
+            dw_attribute: u32,
+            pv_attribute: *const std::ffi::c_void,
+            cb_attribute: u32,
+        ) -> i32;
+    }
+
+    if let Ok(hwnd) = window.hwnd() {
+        let raw_hwnd = hwnd.0 as *mut std::ffi::c_void;
+        let dark_val: i32 = if dark { 1 } else { 0 };
+        let caption_color: u32 = if dark { 0x0000_0000 } else { 0x00FF_FFFF };
+        let text_color: u32 = if dark { 0x00FF_FFFF } else { 0x0000_0000 };
+        let border_color: u32 = if dark { 0x0022_2222 } else { 0x00E5_E5E5 };
+
+        unsafe {
+            let _ = DwmSetWindowAttribute(
+                raw_hwnd,
+                20, // DWMWA_USE_IMMERSIVE_DARK_MODE
+                &dark_val as *const i32 as *const std::ffi::c_void,
+                std::mem::size_of::<i32>() as u32,
+            );
+            let _ = DwmSetWindowAttribute(
+                raw_hwnd,
+                34, // DWMWA_BORDER_COLOR
+                &border_color as *const u32 as *const std::ffi::c_void,
+                std::mem::size_of::<u32>() as u32,
+            );
+            let _ = DwmSetWindowAttribute(
+                raw_hwnd,
+                35, // DWMWA_CAPTION_COLOR
+                &caption_color as *const u32 as *const std::ffi::c_void,
+                std::mem::size_of::<u32>() as u32,
+            );
+            let _ = DwmSetWindowAttribute(
+                raw_hwnd,
+                36, // DWMWA_TEXT_COLOR
+                &text_color as *const u32 as *const std::ffi::c_void,
+                std::mem::size_of::<u32>() as u32,
+            );
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn apply_native_titlebar_theme(_window: &tauri::WebviewWindow, _dark: bool) {}
+
+#[tauri::command]
+fn set_window_theme(window: tauri::WebviewWindow, dark: bool) {
+    apply_native_titlebar_theme(&window, dark);
+}
+
 #[tauri::command]
 fn get_engine_status(state: tauri::State<AppState>) -> Result<serde_json::Value, String> {
-    let mut ver = "1.5.1-beta.1".to_string();
+    let mut ver = "1.5.1-beta.2".to_string();
     if let Ok(local_app) = std::env::var("LOCALAPPDATA") {
         let v_file = Path::new(&local_app).join("Programs/PAI/VERSION");
         if let Ok(v) = std::fs::read_to_string(v_file) {
@@ -312,6 +368,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             get_engine_status,
             get_bridge_config,
+            set_window_theme,
             app_window_minimize,
             app_window_unminimize,
             app_window_toggle_maximize,
@@ -320,7 +377,10 @@ fn main() {
             app_window_exit
         ])
         .setup(|app| {
-            let status_i = MenuItemBuilder::with_id("status", "PAI Studio v1.5.1-beta.1 (Active)")
+            if let Some(window) = app.get_webview_window("main") {
+                apply_native_titlebar_theme(&window, true);
+            }
+            let status_i = MenuItemBuilder::with_id("status", "PAI Studio v1.5.1-beta.2 (Active)")
                 .enabled(false)
                 .build(app)?;
             let show_i = MenuItemBuilder::with_id("show", "Open PAI Studio").build(app)?;

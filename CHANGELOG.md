@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.5.1-beta.2] — 2026-12-02 — Monochrome Workstation UI, Responsive Snap Layout & Storage Root Self-Healing
+
+### Monochrome Studio UI Redesign & Navigation
+- **Pure Polarity Theme System**: Removed legacy neon/cyberpunk theme presets and standardized Dark Mode (`#000000` background / `#ffffff` text) and Light Mode (`#ffffff` background / `#000000` text) across [desktop/ui/style.css](desktop/ui/style.css), [desktop/ui/index.html](desktop/ui/index.html), and [desktop/ui/manifest.json](desktop/ui/manifest.json).
+- **Collapsible Sidebar Rail**: Removed sidebar navigation item index numbers, added `#btn-toggle-sidebar` (`Ctrl+B`) toggling a clean `64px` icon-only rail persisted in `localStorage`, and fixed active outline/border rendering.
+- **Responsive Chat Header & Compact Viewports**: Fixed flex overflow in `.chat-header-bar` and `.chat-header-actions` so strategy pills and mode toggles wrap cleanly across desktop, half-screen, and quadrant viewports, and converted `#chat-history-sidebar` into an auto-collapsing/dismissible overlay drawer below `900px`.
+
+### Windows 11 Snap Layouts & Native Titlebar Theme Sync
+- **Windows 11 Snap Groups & Layouts**: Enabled native OS frame decorations (`"decorations": true`) and lowered minimum window dimensions (`380x420`) in `desktop/src-tauri/tauri.conf.json` so Windows 11 Maximize hover Snap Layouts, Snap Groups, `Win+Z`, and Aero Snap operate cleanly.
+- **DWM Titlebar Theme Synchronization**: Added `set_window_theme` / `apply_native_titlebar_theme` in `desktop/src-tauri/src/main.rs` via Windows `DwmSetWindowAttribute` (`DWMWA_USE_IMMERSIVE_DARK_MODE`, `DWMWA_CAPTION_COLOR`, `DWMWA_TEXT_COLOR`, `DWMWA_BORDER_COLOR`) synced dynamically with UI Dark/Light toggles.
+
+### Storage Root Self-Healing & Sidecar Parity
+- **Model Storage Path Recovery**: Hardened `desktop/bridge_server.py` and `research/local_sidecars.py` with `known_storage_roots` persistence, ephemeral temp-path filtering, symlink/reparse rejection, and `PAI_CONFIG_DIR`/`PAI_DISABLE_WINREG` isolation for tests (`test_desktop_security.py`, `test_sidecars_and_image.py`).
+- **UI Version Alignment**: Synchronized `VERSION` and `desktop/ui/VERSION` to `1.5.1-beta.2`.
+
 ## [1.5.1-beta.1] — 2026-11-28 — Memory Optimizer, Local Sidecar Engine, Keyless FLUX Fallback, MCP Hub & Plugin Ecosystem
 
 ### Memory Optimizer & Hardware Pressure Engine

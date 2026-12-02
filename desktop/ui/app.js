@@ -256,6 +256,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   await initBridgeConfig();
   setupDesktopTitlebar();
   applyStoredSettings();
+  setupSettings();
   setupNavigation();
   setupCustomModelDropdown();
   setupChat();
@@ -267,7 +268,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   setupCloudKeys();
   setupAntigravity();
   setupWebSearch();
-  setupSettings();
   setupUpdateSystem();
   setupMemoryOptimizer();
   setupDesktopContextMenu();
@@ -315,6 +315,9 @@ function setupDesktopTitlebar() {
     if (winCtrls) winCtrls.style.display = "none";
     return;
   }
+
+  // Use native OS window frame in Tauri so Windows 11 Snap Layouts & Snap Groups work natively
+  document.body.classList.add("tauri-native-titlebar");
 
   if (btnMin) {
     btnMin.addEventListener("click", () => invokeTauri("app_window_minimize"));
@@ -376,7 +379,31 @@ function showToast(message, type = "info", title = "", duration = 4000) {
 }
 
 // 1. Navigation & Global Controls
+function toggleSidebarCollapse(forceState = null) {
+  const sidebar = document.getElementById("app-sidebar") || document.querySelector(".sidebar");
+  if (!sidebar) return;
+  const shouldCollapse = forceState !== null ? Boolean(forceState) : !sidebar.classList.contains("collapsed");
+  sidebar.classList.toggle("collapsed", shouldCollapse);
+  document.body.classList.toggle("sidebar-collapsed", shouldCollapse);
+  const toggleBtn = document.getElementById("btn-toggle-sidebar");
+  if (toggleBtn) {
+    toggleBtn.title = shouldCollapse ? "Expand Sidebar (Ctrl+B)" : "Collapse Sidebar (Ctrl+B)";
+    toggleBtn.setAttribute("aria-expanded", String(!shouldCollapse));
+  }
+  localStorage.setItem("pai_sidebar_collapsed", shouldCollapse ? "true" : "false");
+}
+
 function setupNavigation() {
+  const savedCollapsed = localStorage.getItem("pai_sidebar_collapsed") === "true";
+  if (savedCollapsed) {
+    toggleSidebarCollapse(true);
+  }
+  const btnToggleSidebar = document.getElementById("btn-toggle-sidebar");
+  if (btnToggleSidebar && !btnToggleSidebar._wired) {
+    btnToggleSidebar._wired = true;
+    btnToggleSidebar.addEventListener("click", () => toggleSidebarCollapse());
+  }
+
   navItems.forEach((btn) => {
     btn.addEventListener("click", () => {
       const tab = btn.getAttribute("data-tab");
@@ -597,9 +624,9 @@ function updateInternetUIState(isOnline, switchedModel) {
   if (searchResultBox) {
     if (!isOnline) {
       searchResultBox.innerHTML = `
-        <div class="offline-warning-banner" style="padding:16px; border:1px solid rgba(239,68,68,0.25); border-radius:8px; background:rgba(239,68,68,0.06); color:#fca5a5;">
-          <strong style="color:#ef4444;">🛡️ Complete Offline Air-Gap Mode Active:</strong>
-          <p style="margin: 6px 0 0; font-size: 13px; color: #cbd5e1;">Live web search, Wikipedia queries, and external intelligence sources are strictly cut off while offline. Re-enable Internet in the top bar to restore web search.</p>
+        <div class="offline-warning-banner" style="padding:16px; border:1px solid var(--accent-red); border-radius:4px; background:var(--bg-card); color:var(--text-main);">
+          <strong style="color:var(--accent-red);">Complete Offline Air-Gap Mode Active</strong>
+          <p style="margin: 6px 0 0; font-size: 13px; color: var(--text-muted);">Live web search, Wikipedia queries, and external intelligence sources are strictly cut off while offline. Re-enable Internet in the top bar to restore web search.</p>
         </div>
       `;
     } else if (searchResultBox.innerHTML && searchResultBox.innerHTML.includes("Complete Offline Air-Gap Mode Active")) {
@@ -757,7 +784,7 @@ function updateChatPlaceholderForActiveModel() {
     if (m.includes("llava") || m.includes("moondream") || m.includes("vision")) {
       chatInput.placeholder = "Ask a question, or attach an image for visual inspection...";
     } else {
-      chatInput.placeholder = "Ask anything, run /mail, /whatsapp, /youtube, /image, /team, /help... (Enter to send, Shift+Enter for newline)";
+      chatInput.placeholder = "Ask anything, or type / for commands (/mail, /team, /image, /help)...";
     }
   }
 }
@@ -791,7 +818,7 @@ const SLASH_COMMANDS = [
   { cmd: "/models", desc: "Open Model Manager to pull or switch local models", cat: "System" },
   { cmd: "/projects", desc: "Open Project Workspace context & in-app file editor", cat: "System" },
   { cmd: "/search", desc: "Open Web Knowledge Search & ground truth citations", cat: "Search" },
-  { cmd: "/settings", desc: "Open developer font typography, themes & hardware diagnostics", cat: "System" },
+  { cmd: "/settings", desc: "Open developer font typography, color mode & hardware diagnostics", cat: "System" },
   { cmd: "/clear", desc: "Clear current conversation history", cat: "Chat" },
   { cmd: "/help", desc: "Display all available commands and keyboard shortcuts", cat: "Help" },
 ];
@@ -925,6 +952,11 @@ function setupSlashCommands() {
   }
 
   chatInput.addEventListener("input", () => {
+    chatInput.style.height = "auto";
+    const nextH = Math.min(chatInput.scrollHeight, 150);
+    chatInput.style.height = `${Math.max(nextH, 42)}px`;
+    chatInput.style.overflowY = chatInput.scrollHeight > 150 ? "auto" : "hidden";
+
     const val = chatInput.value;
     if (val.startsWith("/")) {
       activeSlashIndex = 0;
@@ -1091,14 +1123,50 @@ function initChatHistory() {
     }
   }
 
-  if (localStorage.getItem("pai_history_collapsed") === "true" && chatHistorySidebar) {
+  const shouldAutoCollapseNarrow = window.innerWidth <= 900;
+  if ((localStorage.getItem("pai_history_collapsed") === "true" || shouldAutoCollapseNarrow) && chatHistorySidebar) {
     chatHistorySidebar.classList.add("collapsed");
   }
 
   renderChatHistorySidebar();
 
+  const btnCloseHistoryDrawer = document.getElementById("btn-close-history-drawer");
+  btnCloseHistoryDrawer?.addEventListener("click", () => {
+    chatHistorySidebar?.classList.add("collapsed");
+    if (window.innerWidth > 900) {
+      localStorage.setItem("pai_history_collapsed", "true");
+    }
+  });
+
+  // Auto-collapse overlay drawer when snapping into compact viewport or clicking outside / Escape
+  let lastNarrowMode = window.innerWidth <= 900;
+  window.addEventListener("resize", () => {
+    const isNarrow = window.innerWidth <= 900;
+    if (isNarrow && !lastNarrowMode && chatHistorySidebar) {
+      chatHistorySidebar.classList.add("collapsed");
+    }
+    lastNarrowMode = isNarrow;
+  });
+
+  document.addEventListener("click", (e) => {
+    if (window.innerWidth <= 900 && chatHistorySidebar && !chatHistorySidebar.classList.contains("collapsed")) {
+      if (!chatHistorySidebar.contains(e.target) && !btnToggleChatHistory?.contains(e.target)) {
+        chatHistorySidebar.classList.add("collapsed");
+      }
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && window.innerWidth <= 900 && chatHistorySidebar && !chatHistorySidebar.classList.contains("collapsed")) {
+      chatHistorySidebar.classList.add("collapsed");
+    }
+  });
+
   btnNewChat?.addEventListener("click", () => {
     createNewChatSession();
+    if (window.innerWidth <= 900) {
+      chatHistorySidebar?.classList.add("collapsed");
+    }
   });
 
   btnClearAllHistory?.addEventListener("click", async () => {
@@ -2440,13 +2508,13 @@ function updateAssistantMessage(id, text, factcheck, grounding, userPrompt = "",
     const trustClass = trustPct >= 70 ? "trust-high" : (trustPct >= 35 ? "trust-med" : "trust-low");
 
     const meterHtml = `
-      <div class="fc-meter-bar-container" style="margin-bottom: 12px; padding: 10px 12px; background: rgba(0,0,0,0.22); border-radius: 6px; border: 1px solid rgba(255,255,255,0.06);">
-        <div style="display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 6px;">
-          <span style="font-weight: 600; color: var(--text-dim);">Information Trust & Calibration</span>
-          <span style="font-weight: 700; font-family: var(--font-mono);" class="${trustClass}">${trustPct}% Confidence</span>
+      <div class="fc-meter-bar-container">
+        <div class="fc-meter-header">
+          <span class="fc-meter-label">Information Trust & Calibration</span>
+          <span class="fc-meter-value ${trustClass}">${trustPct}% Confidence</span>
         </div>
-        <div style="height: 6px; background: rgba(255,255,255,0.08); border-radius: 9999px; overflow: hidden;">
-          <div style="width: ${trustPct}%; height: 100%; border-radius: 9999px; background: ${trustPct >= 70 ? 'linear-gradient(90deg, #10b981, #059669)' : (trustPct >= 35 ? 'linear-gradient(90deg, #f59e0b, #d97706)' : 'linear-gradient(90deg, #ef4444, #dc2626)')}; transition: width 0.3s ease;"></div>
+        <div class="fc-meter-track">
+          <div class="fc-meter-fill ${trustClass}" style="width: ${trustPct}%;"></div>
         </div>
       </div>
     `;
@@ -6548,7 +6616,7 @@ function renderCloudProvidersHub(providers, activeModel, healthData) {
         <div class="phub-title-row">
           <span class="phub-name">${escapeHtml(pData.name || pId)}</span>
           ${pData.is_free ? `<span class="phub-badge-free">FREE TIER</span>` : ''}
-          ${pData.speed_tier === 'fast' ? `<span class="phub-badge-free" style="background:rgba(56,189,248,0.15);color:#38bdf8;border-color:rgba(56,189,248,0.3);">FAST</span>` : ''}
+          ${pData.speed_tier === 'fast' ? `<span class="phub-badge-fast">FAST</span>` : ''}
         </div>
         <span class="phub-status-badge ${statusClass}">${statusText}</span>
       </div>
@@ -6566,7 +6634,7 @@ function renderCloudProvidersHub(providers, activeModel, healthData) {
           ${pData.key_count > 0 ? `<button type="button" class="btn-phub-action btn-remove-key" data-provider="${pId}" title="Remove Last Key"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button>` : ''}
         </div>
         <div class="flex-center-gap">
-          <span class="latency-display" id="latency-${pId}" style="display:none; font-size:11px; font-weight:600; color:#38bdf8;"></span>
+          <span class="latency-display" id="latency-${pId}" style="display:none; font-size:11px; font-weight:600; color:var(--text-main);"></span>
           <button type="button" class="btn-phub-action btn-test btn-ping-prov" data-provider="${pId}"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle;margin-right:2px"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>Ping</button>
         </div>
       </div>
@@ -6629,7 +6697,7 @@ function renderCloudProvidersHub(providers, activeModel, healthData) {
         if (latSpan) {
           latSpan.textContent = "...";
           latSpan.style.display = "inline";
-          latSpan.style.color = "#94a3b8";
+          latSpan.style.color = "var(--text-muted)";
         }
         try {
           const res = await fetch(`${API_BASE}/api/cloud/test_connection`, {
@@ -6642,13 +6710,13 @@ function renderCloudProvidersHub(providers, activeModel, healthData) {
             const ms = Math.round((testRes.latency_sec || 0) * 1000);
             if (latSpan) {
               latSpan.textContent = `${ms}ms`;
-              latSpan.style.color = ms < 500 ? "#34d399" : "#38bdf8";
+              latSpan.style.color = ms < 500 ? "var(--accent-green)" : "var(--text-main)";
             }
             showToast(`${pData.name} responded in ${ms}ms`, "success", "Connection Verified");
           } else {
             if (latSpan) {
               latSpan.textContent = "Fail";
-              latSpan.style.color = "#f87171";
+              latSpan.style.color = "var(--accent-red)";
             }
             const errMsg = testRes.message || testRes.error || "Unknown error";
             showToast(`${pData.name} ping failed: ${errMsg}`, "warning", "Ping Failed");
@@ -6656,7 +6724,7 @@ function renderCloudProvidersHub(providers, activeModel, healthData) {
         } catch (err) {
           if (latSpan) {
             latSpan.textContent = "Err";
-            latSpan.style.color = "#f87171";
+            latSpan.style.color = "var(--accent-red)";
           }
           showToast(`Ping failed: ${err.message}`, "error");
         } finally {
@@ -7228,10 +7296,12 @@ function setColorMode(mode, save = true) {
     effectiveMode = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
   }
 
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
   if (effectiveMode === "light") {
     document.documentElement.setAttribute("data-theme", "light");
     document.body.classList.remove("dark-theme");
     document.body.classList.add("light-theme");
+    if (themeMeta) themeMeta.setAttribute("content", "#ffffff");
     const iconMoon = document.querySelector(".theme-icon.icon-moon");
     const iconSun = document.querySelector(".theme-icon.icon-sun");
     const text = document.getElementById("theme-mode-text");
@@ -7242,6 +7312,7 @@ function setColorMode(mode, save = true) {
     document.documentElement.setAttribute("data-theme", "dark");
     document.body.classList.remove("light-theme");
     document.body.classList.add("dark-theme");
+    if (themeMeta) themeMeta.setAttribute("content", "#000000");
     const iconMoon = document.querySelector(".theme-icon.icon-moon");
     const iconSun = document.querySelector(".theme-icon.icon-sun");
     const text = document.getElementById("theme-mode-text");
@@ -7253,6 +7324,8 @@ function setColorMode(mode, save = true) {
   const radio = document.querySelector(`input[name="setting-color-mode"][value="${mode}"]`);
   if (radio) radio.checked = true;
 
+  invokeTauri("set_window_theme", { dark: effectiveMode !== "light" });
+
   if (save) {
     localStorage.setItem("pai_color_mode", mode);
   }
@@ -7261,16 +7334,22 @@ function setColorMode(mode, save = true) {
 // 11. Settings & Appearance View
 function setupSettings() {
   const btnThemeModeToggle = document.getElementById("btn-theme-mode-toggle");
-  btnThemeModeToggle?.addEventListener("click", () => {
-    const nextMode = (currentColorMode === "light") ? "dark" : "light";
-    setColorMode(nextMode);
-    showToast(`Switched to ${nextMode.toUpperCase()} mode workstation!`, "info", "Theme Changed");
-  });
+  if (btnThemeModeToggle && !btnThemeModeToggle._themeWired) {
+    btnThemeModeToggle._themeWired = true;
+    btnThemeModeToggle.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const isCurrentlyLight = document.documentElement.getAttribute("data-theme") === "light" || document.body.classList.contains("light-theme");
+      const nextMode = isCurrentlyLight ? "dark" : "light";
+      setColorMode(nextMode);
+      showToast(`Switched to ${nextMode.toUpperCase()} mode workstation`, "info", "Color Mode Changed");
+    });
+  }
 
   document.querySelectorAll('input[name="setting-color-mode"]').forEach((r) => {
     r.addEventListener("change", (e) => {
       setColorMode(e.target.value);
-      showToast(`Theme mode set to ${e.target.value.toUpperCase()}`, "info");
+      showToast(`Color mode set to ${e.target.value.toUpperCase()}`, "info");
     });
   });
 
@@ -7285,10 +7364,8 @@ function setupSettings() {
   btnResetSettings?.addEventListener("click", () => {
     if (settingFontFamily) settingFontFamily.value = "jetbrains";
     if (settingFontSize) settingFontSize.value = "13px";
-    const radio = document.querySelector('input[name="setting-theme"][value="theme-pai-cyber"]');
-    if (radio) radio.checked = true;
     setColorMode("dark");
-    applySettings({ font: "jetbrains", size: "13px", theme: "theme-pai-cyber" });
+    applySettings({ font: "jetbrains", size: "13px" });
     localStorage.removeItem("pai_settings");
     localStorage.removeItem("pai_color_mode");
     showToast("Settings reset to defaults", "info");
@@ -7297,14 +7374,13 @@ function setupSettings() {
   btnSaveSettings?.addEventListener("click", () => {
     const font = settingFontFamily ? settingFontFamily.value : "jetbrains";
     const size = settingFontSize ? settingFontSize.value : "13px";
-    const theme = document.querySelector('input[name="setting-theme"]:checked')?.value || "theme-pai-cyber";
     const colorMode = document.querySelector('input[name="setting-color-mode"]:checked')?.value || currentColorMode;
     const closeBehavior = document.querySelector('input[name="setting-close-behavior"]:checked')?.value || "tray";
     const notifyComplete = document.getElementById("setting-notify-complete") ? document.getElementById("setting-notify-complete").checked : true;
 
     setColorMode(colorMode);
-    applySettings({ font, size, theme });
-    localStorage.setItem("pai_settings", JSON.stringify({ font, size, theme }));
+    applySettings({ font, size });
+    localStorage.setItem("pai_settings", JSON.stringify({ font, size }));
     localStorage.setItem("pai_close_behavior", closeBehavior);
     localStorage.setItem("pai_notify_complete", notifyComplete ? "true" : "false");
     invokeTauri("set_close_behavior", { toTray: closeBehavior === "tray" });
@@ -7341,13 +7417,13 @@ function applySettings(cfg) {
     if (codeEditorTextarea) codeEditorTextarea.style.fontSize = cfg.size;
   }
 
-  // Themes
+  // Strip any legacy multi-color themes; only pure monochrome Dark/Light mode applies
   document.body.classList.remove("theme-pai-cyber", "theme-electric-cyan", "theme-neon-purple", "theme-monokai-matrix");
-  document.body.classList.add(cfg.theme || "theme-pai-cyber");
 }
 
 function applyStoredSettings() {
   try {
+    document.body.classList.remove("theme-pai-cyber", "theme-electric-cyan", "theme-neon-purple", "theme-monokai-matrix");
     const savedColorMode = localStorage.getItem("pai_color_mode") || "dark";
     setColorMode(savedColorMode, false);
 
@@ -7357,8 +7433,6 @@ function applyStoredSettings() {
       applySettings(cfg);
       if (settingFontFamily) settingFontFamily.value = cfg.font || "jetbrains";
       if (settingFontSize) settingFontSize.value = cfg.size || "13px";
-      const radio = document.querySelector(`input[name="setting-theme"][value="${cfg.theme || 'theme-pai-cyber'}"]`);
-      if (radio) radio.checked = true;
     }
 
     const savedCloseBehavior = localStorage.getItem("pai_close_behavior") || "tray";
@@ -8429,6 +8503,13 @@ function setupDesktopContextMenu() {
       const next = (currentColorMode === "light") ? "dark" : "light";
       setColorMode(next);
       showToast(`Switched to ${next.toUpperCase()} mode theme!`, "info", "Theme Changed");
+      return;
+    }
+
+    // 1b. Toggle Sidebar Rail: Ctrl + B
+    if (e.ctrlKey && !e.shiftKey && !e.altKey && (e.key === "b" || e.key === "B")) {
+      e.preventDefault();
+      toggleSidebarCollapse();
       return;
     }
 

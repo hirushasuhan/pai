@@ -997,8 +997,21 @@ SKILLS_CATALOG = [
 INSTALLED_IMAGE_MODELS_PATH = Path.home() / ".pai" / "installed_image_models.json"
 
 
+def _pai_state_dir() -> Path:
+    cfg_dir = os.environ.get("PAI_CONFIG_DIR", "").strip()
+    base = Path(cfg_dir) if cfg_dir else (Path.home() / ".pai")
+    base.mkdir(parents=True, exist_ok=True)
+    return base
+
+
+def _get_installed_image_models_path() -> Path:
+    if os.environ.get("PAI_CONFIG_DIR", "").strip():
+        return _pai_state_dir() / "installed_image_models.json"
+    return INSTALLED_IMAGE_MODELS_PATH
+
+
 def get_installed_image_models() -> List[Dict[str, Any]]:
-    p = INSTALLED_IMAGE_MODELS_PATH
+    p = _get_installed_image_models_path()
     if p.is_file():
         try:
             data = json.loads(p.read_text(encoding="utf-8"))
@@ -1010,13 +1023,14 @@ def get_installed_image_models() -> List[Dict[str, Any]]:
 
 
 def _get_active_sidecar_manager() -> SidecarRuntimeManager:
-    """Keeps global sidecar manager synchronized with current configured models_path."""
+    """Keeps global sidecar manager synchronized with current configured models_path and known roots."""
     _sidecar_mgr.storage_root = Path(get_model_storage_path())
+    _sidecar_mgr.extra_roots = [Path(r) for r in get_known_storage_roots()]
     return _sidecar_mgr
 
 
 def set_installed_image_model(model_tag: str, is_installed: bool = True) -> None:
-    p = INSTALLED_IMAGE_MODELS_PATH
+    p = _get_installed_image_models_path()
     p.parent.mkdir(parents=True, exist_ok=True)
     cur = get_installed_image_models()
     clean_tag = model_tag.strip().lower()
@@ -1074,11 +1088,11 @@ def get_all_installed_local_models() -> Tuple[List[Dict[str, Any]], bool]:
     except Exception:
         pass
 
-    # 2. Disk manifest scanning across configured model directories
-    manifest_dirs = [
-        Path(get_model_storage_path()) / "manifests",
-        Path.home() / ".ollama" / "models" / "manifests",
-    ]
+    # 2. Disk manifest scanning across active configured directory + known persistent roots
+    manifest_dirs = [Path(get_model_storage_path()) / "manifests"]
+    for extra_r in get_known_storage_roots():
+        manifest_dirs.append(Path(extra_r) / "manifests")
+    manifest_dirs.append(Path.home() / ".ollama" / "models" / "manifests")
     seen_dirs = set()
     for m_dir in manifest_dirs:
         try:
@@ -1128,8 +1142,15 @@ def get_all_installed_local_models() -> Tuple[List[Dict[str, Any]], bool]:
             pass
 
     # 3. Merge locally installed image synthesis models (stable-diffusion.cpp GGUF/safetensors + free presets)
-    active_sc = SidecarRuntimeManager(storage_root=get_model_storage_path())
-    for im in active_sc.list_installed_local_image_models() + get_installed_image_models():
+    active_sc = SidecarRuntimeManager(storage_root=get_model_storage_path(), extra_roots=get_known_storage_roots())
+    disk_img_models = active_sc.list_installed_local_image_models()
+    disk_img_tags = {im.get("tag", "").lower() for im in disk_img_models if im.get("tag")}
+    local_catalog_img_tags = {m["name"].lower() for m in LOCAL_IMAGE_MODEL_CATALOG}
+    filtered_registered_imgs = [
+        im for im in get_installed_image_models()
+        if im.get("tag", "").lower() not in local_catalog_img_tags or im.get("tag", "").lower() in disk_img_tags
+    ]
+    for im in disk_img_models + filtered_registered_imgs:
         tag = im.get("tag", "")
         if tag and tag.lower() not in models_dict:
             models_dict[tag.lower()] = {
@@ -1589,23 +1610,74 @@ def save_custom_plugin(plugin: Dict[str, Any]) -> bool:
 
 
 def get_pai_config_path() -> Path:
-    p = Path.home() / ".pai" / "desktop_config.json"
-    p.parent.mkdir(parents=True, exist_ok=True)
-    return p
+    return _pai_state_dir() / "desktop_config.json"
+
+
+def _is_ephemeral_temp_path(path_str: str) -> bool:
+    low = str(path_str or "").replace("/", "\\").lower()
+    temp_root = os.path.normcase(os.path.abspath(tempfile.gettempdir()))
+    if temp_root and low.startswith(temp_root):
+        return True
+    return "\\appdata\\local\\temp\\" in low or low.startswith("/tmp/")
+
+
+def _is_valid_storage_dir(path_str: str) -> bool:
+    try:
+        if not path_str or not os.path.isdir(path_str):
+            return False
+        if ingest._is_symlink_or_reparse(path_str):
+            return False
+        return True
+    except Exception:
+        return False
+
+
+def get_known_storage_roots() -> List[str]:
+    """Returns persisted non-ephemeral model storage roots that currently exist on disk."""
+    p = get_pai_config_path()
+    roots: List[str] = []
+    if p.is_file():
+        try:
+            d = json.loads(p.read_text(encoding="utf-8"))
+            cand_list = list(d.get("known_storage_roots") or [])
+            if d.get("models_path"):
+                cand_list.insert(0, d["models_path"])
+            seen_norm: set[str] = set()
+            for r in cand_list:
+                r_s = str(r or "").strip()
+                if not r_s or _is_ephemeral_temp_path(r_s) or not _is_valid_storage_dir(r_s):
+                    continue
+                norm = os.path.normcase(os.path.abspath(r_s))
+                if norm not in seen_norm:
+                    seen_norm.add(norm)
+                    roots.append(r_s)
+        except Exception:
+            pass
+    return roots
 
 
 def get_model_storage_path() -> str:
-    """Get active models storage path from ~/.pai/config.json, environment or default."""
+    """Get active models storage path from desktop_config.json, known roots, environment, or default."""
     p = get_pai_config_path()
     if p.is_file():
         try:
             d = json.loads(p.read_text(encoding="utf-8"))
-            if d.get("models_path") and os.path.isdir(d["models_path"]):
-                return d["models_path"]
+            cur_mp = str(d.get("models_path") or "").strip()
+            if cur_mp and _is_valid_storage_dir(cur_mp):
+                return cur_mp
+            # Self-heal if active models_path disappeared (e.g. disconnected drive or cleared temp path)
+            for recovered in get_known_storage_roots():
+                d["models_path"] = recovered
+                try:
+                    p.write_text(json.dumps(d, indent=2), encoding="utf-8")
+                except Exception:
+                    pass
+                return recovered
         except Exception:
             pass
-    if "OLLAMA_MODELS" in os.environ and os.environ["OLLAMA_MODELS"] and os.path.isdir(os.environ["OLLAMA_MODELS"]):
-        return os.environ["OLLAMA_MODELS"]
+    env_models = os.environ.get("OLLAMA_MODELS", "").strip()
+    if env_models and _is_valid_storage_dir(env_models) and not _is_ephemeral_temp_path(env_models):
+        return env_models
     default_dir = Path.home() / ".ollama" / "models"
     return str(default_dir)
 
@@ -1658,8 +1730,14 @@ def set_model_storage_path(new_path: str) -> bool:
             except Exception:
                 data = {}
         data["models_path"] = str(p_dir)
+        if not _is_ephemeral_temp_path(str(p_dir)):
+            known = [str(r) for r in (data.get("known_storage_roots") or []) if str(r or "").strip()]
+            norm_new = os.path.normcase(str(p_dir))
+            if not any(os.path.normcase(r) == norm_new for r in known):
+                known.insert(0, str(p_dir))
+            data["known_storage_roots"] = known[:8]
         cfg_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
-        if sys.platform == "win32":
+        if sys.platform == "win32" and os.environ.get("PAI_DISABLE_WINREG") != "1":
             try:
                 import winreg
                 with winreg.OpenKey(
@@ -2318,7 +2396,7 @@ def run_local_model_fusion(
 # -------------------------------------------------------------------------
 # Software Update Management Subsystem (ADR-005, TUF-Lite, GitHub Releases)
 # -------------------------------------------------------------------------
-PAI_CURRENT_VERSION = "1.5.1-beta.1"
+PAI_CURRENT_VERSION = "1.5.1-beta.2"
 try:
     _curr_dir = Path(__file__).resolve().parent
     _v_candidates = [

@@ -170,7 +170,10 @@ class TestNativeRegistryHardening(unittest.TestCase):
 
     @patch("subprocess.run")
     def test_never_invokes_powershell_subprocess(self, mock_subproc):
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory() as td, patch.dict(
+            os.environ,
+            {"PAI_CONFIG_DIR": td, "PAI_DISABLE_WINREG": "1"},
+        ):
             set_model_storage_path(td)
             for call_args in mock_subproc.call_args_list:
                 cmd_line = " ".join(str(a) for a in call_args[0][0])

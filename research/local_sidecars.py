@@ -612,9 +612,11 @@ class SidecarRuntimeManager:
         self,
         llama_endpoint: str = LLAMA_SIDECAR_ENDPOINT,
         storage_root: Optional[str | Path] = None,
+        extra_roots: Optional[List[str | Path]] = None,
     ) -> None:
         self.llama_endpoint = _validate_loopback_url(llama_endpoint)
         self.storage_root = Path(str(storage_root)) if storage_root else None
+        self.extra_roots: List[Path] = [Path(str(r)) for r in (extra_roots or []) if str(r or "").strip()]
         self._llama_proc: Optional[subprocess.Popen] = None
         self._last_llama_used_ts: float = 0.0
         self._idle_reaper_started: bool = False
@@ -664,6 +666,10 @@ class SidecarRuntimeManager:
 
     def _gguf_search_dirs(self) -> List[Path]:
         dirs = [get_gguf_models_dir(self.storage_root)]
+        for extra in self.extra_roots:
+            cand = get_gguf_models_dir(extra)
+            if cand not in dirs and cand.is_dir():
+                dirs.append(cand)
         fallback = _get_pai_home() / "models" / "gguf"
         if fallback not in dirs and fallback.is_dir():
             dirs.append(fallback)
@@ -671,6 +677,10 @@ class SidecarRuntimeManager:
 
     def _image_search_dirs(self) -> List[Path]:
         dirs = [get_image_models_dir(self.storage_root)]
+        for extra in self.extra_roots:
+            cand = get_image_models_dir(extra)
+            if cand not in dirs and cand.is_dir():
+                dirs.append(cand)
         fallback = _get_pai_home() / "models" / "image"
         if fallback not in dirs and fallback.is_dir():
             dirs.append(fallback)
