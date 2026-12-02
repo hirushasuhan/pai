@@ -224,7 +224,7 @@ class DesktopController:
             return
         fg = self._last_state.get("foreground") or {}
         if is_self_window(fg.get("title", ""), fg.get("process", "")):
-            raise PermissionDenied("Blocked unattended input targeting PAI Desktop window itself.")
+            raise PermissionDenied("Blocked unattended input targeting HUGUR Desktop window itself.")
 
     # ------------------------------------------------------------------ raw ops
     def _raw_state(self, hwnd: int = 0, max_nodes: int = _MAX_UIA_NODES) -> Dict[str, Any]:
@@ -243,7 +243,7 @@ class DesktopController:
         if not q:
             raise DesktopControlError("Window focus query cannot be empty.")
         if not self.allow_self_window and is_self_window(q):
-            raise PermissionDenied("Cannot focus PAI Desktop window for unattended automation.")
+            raise PermissionDenied("Cannot focus HUGUR Desktop window for unattended automation.")
         return self._run_helper(["focus_window", q])
 
     def _raw_mouse_move(self, x: int, y: int) -> Dict[str, Any]:

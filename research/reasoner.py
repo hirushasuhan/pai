@@ -50,7 +50,7 @@ class TemplateReasoner:
 
     def reason(self, query: str, context: Optional[str], budget: HardwareBudget, nonce: Optional[str] = None) -> str:
         lines = [
-            f"=== Personal Agentic AI Synthesis [{budget.compute_tier} COMPUTE TIER] ===",
+            f"=== HUGUR Synthesis [{budget.compute_tier} COMPUTE TIER] ===",
             f"Task: {query}",
             "",
             "--- Ingested Context ---",

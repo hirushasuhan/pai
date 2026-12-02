@@ -110,11 +110,16 @@ def update_pai_installation():
         ("desktop/bin/pai_folder_picker.exe", target_pai / "desktop" / "bin" / "pai_folder_picker.exe"),
     ]
 
-    # Also sync core research modules (do not let research/ shims overwrite canonical root files)
+    # Also sync core research modules & data files (do not let research/ shims overwrite canonical root files)
     for py_file in (repo_root / "research").glob("*.py"):
         if py_file.name not in {"desktop_launcher.py", "apply_pending_update.py"}:
             backend_files.append((f"research/{py_file.name}", target_pai / py_file.name))
         backend_files.append((f"research/{py_file.name}", target_pai / "research" / py_file.name))
+    for data_name in ("model_profiles.json", "catalog.json", "trust.json"):
+        if (repo_root / "research" / data_name).is_file():
+            backend_files.append((f"research/{data_name}", target_pai / "research" / data_name))
+            if (target_pai / "router.py").is_file():
+                backend_files.append((f"research/{data_name}", target_pai / data_name))
 
     for src_rel, dest_path in backend_files:
         src_path = repo_root / src_rel
@@ -158,7 +163,7 @@ def update_pai_installation():
     pai_core_dest = bin_dir / "pai-core.exe"
     if pai_core_dest.is_file():
         import hashlib, json
-        ver_str = "1.5.2-beta.1"
+        ver_str = "1.5.2-beta.2"
         if v_src.is_file():
             ver_str = v_src.read_text(encoding="utf-8").strip() or ver_str
         core_bytes = pai_core_dest.read_bytes()

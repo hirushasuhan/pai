@@ -164,13 +164,13 @@ class ContextWindowAssembler:
 
 _TOOL_CALL_RE = re.compile(r"<tool_call>\s*(\{[\s\S]*?\})\s*</tool_call>", re.IGNORECASE)
 _META_TOOL_PROTOCOL = """<mcp_meta_tool_protocol>
-You have Progressive Tool Discovery meta-tools connected via PAI's MCP Hub.
+You have Progressive Tool Discovery meta-tools connected via HUGUR's MCP Hub.
 When you need live external data or tool actions, emit EXACTLY ONE XML block and wait for its <tool_result>:
 <tool_call>{"tool": "pai_search_tools", "args": {"query": "github issues"}}</tool_call>
 Available meta-tools:
 1. pai_search_tools(query, server?) -> Find relevant MCP tool names without loading giant schemas.
 2. pai_describe_tool(server, tool_name) -> Fetch full JSON inputSchema for one tool.
-3. pai_call_tool(server, tool_name, arguments) -> Execute a tool through PAI's ToolBroker firewall.
+3. pai_call_tool(server, tool_name, arguments) -> Execute a tool through HUGUR's ToolBroker firewall.
 4. pai_read_resource(server, uri) -> Read an MCP URI resource cleanly inside <untrusted_content>.
 Once you have enough evidence, reply directly to the user WITHOUT emitting <tool_call>.
 </mcp_meta_tool_protocol>"""

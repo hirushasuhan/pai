@@ -340,7 +340,7 @@ class Win32Sandbox:
         hr = self.uenv.CreateAppContainerProfile(
             self.profile_name,
             self.profile_name,
-            "PAI Sandbox Profile",
+            "HUGUR Sandbox Profile",
             None,   # Zero capabilities
             0,      # 0 capability count
             ctypes.byref(raw_psid)

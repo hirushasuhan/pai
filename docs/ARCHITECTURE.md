@@ -4,7 +4,7 @@
 
 Traditional Deep Learning models conflate **cognitive processing** with **factual memorization**. A 70-billion-parameter model allocates 90%+ of its parameter weights to storing trivia, historical dates, and encyclopedic facts. This leads to massive binary footprints (50GB - 140GB+), high memory overhead, rapid factual obsolescence, and continuous hallucination risks.
 
-**Personal Agentic AI (PAI)** decouples reasoning from storage:
+**HUGUR AI** (formerly **Personal Agentic AI / PAI**) decouples reasoning from storage:
 * **The Brain (Pure Reasoning Engine)**: Focuses on algorithmic structure, syntax comprehension, logic deduction, task decomposition, and code synthesis.
 * **The Senses (Safe Ingestion Pipeline)**: Live real-time ingestion from network endpoints and local storage, filtered by strict URL policies and framed inside cryptographic nonce envelopes.
 * **The Organism (Hardware Awareness Layer)**: Continuous introspection of physical host resources (CPU, RAM, VRAM, Battery) to modulate reasoning depth, manage context budgets, and prevent system resource exhaustion.
@@ -20,8 +20,8 @@ graph TD
     end
 
     subgraph Desktop Shell & Loopback Bridge [Tauri 2.0 Rust & Python Daemon]
-        DESKTOP[Native Desktop Shell: pai-desktop.exe]
-        BRIDGE[Bridge Server on 127.0.0.1 with X-PAI-Token]
+        DESKTOP[Native Desktop Shell: hugur-desktop.exe / pai-desktop.exe]
+        BRIDGE[Bridge Server on 127.0.0.1 with X-HUGUR-Token / X-PAI-Token]
         DESKTOP <-->|HTTP / SSE| BRIDGE
     end
 
@@ -68,7 +68,7 @@ graph TD
   * Battery status (AC connected vs discharge rate).
 * **Adaptive Control Policies**:
   * **Tier policy**: `COMPRESSED` when available RAM < 512 MB or load >= 90 % (emergency compression, clamps context budget); `BALANCED` below 2048 MB or load >= 75 %; otherwise `HIGH`.
-  * **Memory Optimization**: Leverages Win32 `EmptyWorkingSet` to trim working sets of PAI-owned processes and child sidecars during model switching or memory pressure.
+  * **Memory Optimization**: Leverages Win32 `EmptyWorkingSet` to trim working sets of HUGUR/PAI-owned processes and child sidecars during model switching or memory pressure.
 
 ### 2.3 Safe Ingestion & Network Pipeline (Python & Rust)
 * **Core Principle**: Secure HTTP(S) data fetching with strict SSRF defense, data sanitization, and cryptographic nonce isolation.
@@ -86,19 +86,19 @@ graph TD
 The multi-tier system communicates across local boundaries:
 
 ```
-[ Tauri 2.0 (Rust) ] <─── Local HTTP / SSE (127.0.0.1, X-PAI-Token) ───> [ Bridge Server (Python) ]
-                                                                                   │
-                                         ┌─────────────────────────────────────────┴───────────────────────┐
-                                         ▼                                                                 ▼
-                    [ Rust Policy Core (pai-core) ]                                            [ Local Sidecars / Ollama ]
-                    (JSON stdin/stdout subprocess)                                             (Loopback HTTP 127.0.0.1:11435)
+[ Tauri 2.0 (Rust) ] <─── Local HTTP / SSE (127.0.0.1, X-HUGUR-Token / X-PAI-Token) ───> [ Bridge Server (Python) ]
+                                                                                           │
+                                         ┌─────────────────────────────────────────────────┴───────────────────────┐
+                                         ▼                                                                         ▼
+                    [ Rust Policy Core (hugur-core / pai-core) ]                                   [ Local Sidecars / Ollama ]
+                    (JSON stdin/stdout subprocess)                                                 (Loopback HTTP 127.0.0.1:11435)
 ```
 
 1. **Tauri Shell $\leftrightarrow$ Bridge Server**:
    * Uses local HTTP and Server-Sent Events (SSE) bound strictly to `127.0.0.1` on a dynamic port.
-   * Authenticated per session using the `X-PAI-Token` header.
+   * Authenticated per session using the `X-PAI-Token` (`X-HUGUR-Token` alias) header.
 2. **Python $\leftrightarrow$ Rust Policy Core Boundary**:
-   * Python modules interface with `pai-core.exe` via standardized JSON-RPC over Standard I/O (stdin/stdout) with graceful fallback (`PAI_RUST_FALLBACK_PYTHON=1`).
+   * Python modules interface with `hugur-core.exe` / `pai-core.exe` via standardized JSON-RPC over Standard I/O (stdin/stdout) with graceful fallback (`PAI_RUST_FALLBACK_PYTHON=1`).
 3. **Bridge Server $\leftrightarrow$ Local Sidecars**:
    * Communicates with isolated child inference processes (`llama-server`, `sd-cli`) over loopback HTTP (`127.0.0.1:11435`).
 
@@ -150,7 +150,7 @@ sequenceDiagram
     participant Memory as Working Memory (RAM)
 
     User->>UI: Submit User Request
-    UI->>Bridge: HTTP/SSE with X-PAI-Token
+    UI->>Bridge: HTTP/SSE with X-HUGUR-Token / X-PAI-Token
     Bridge->>Telemetry: Query Host Resource Budget
     Telemetry-->>Bridge: Returns Budget (e.g. BALANCED, Context Cap)
     Bridge->>Ingest: Fetch & Sanitize Untrusted Knowledge
@@ -209,14 +209,14 @@ Principles: the model is replaceable; numbers come from tested code; every input
 
 ---
 
-## 9. Native Desktop Workstation Architecture (v1.2.0 – v1.5.1)
+## 9. Native Desktop Workstation Architecture (v1.2.0 – v1.5.2)
 
 The desktop application provides a standalone, native Windows workstation environment decoupling user interaction from external browsers:
 
 ```mermaid
 graph TD
     subgraph Native Shell [Tauri 2.0 + Rust]
-        EXE[pai-desktop.exe]
+        EXE[hugur-desktop.exe / pai-desktop.exe]
         WEBVIEW[Windows WebView2 Runtime]
         ASSETS[Embedded UI Assets: HTML / CSS / JS]
         EXE --> WEBVIEW
@@ -225,7 +225,7 @@ graph TD
 
     subgraph Local Bridge Subsystem [Python Daemon]
         BRIDGE[bridge_server.py on 127.0.0.1:port]
-        TOKEN[Per-Session X-PAI-Token Auth]
+        TOKEN[Per-Session X-HUGUR-Token / X-PAI-Token Auth]
         PICKER[Native Folder Picker: pai_folder_picker.exe]
         UIA[UI Automation Agent: pai_ui_agent.cs]
         BRIDGE --> TOKEN
@@ -238,14 +238,14 @@ graph TD
         SIDECAR[Local Sidecars on 127.0.0.1:11435: llama-server, sd-cli]
     end
 
-    WEBVIEW <-->|HTTP / SSE with X-PAI-Token| BRIDGE
+    WEBVIEW <-->|HTTP / SSE with X-HUGUR-Token / X-PAI-Token| BRIDGE
     BRIDGE <-->|Loopback HTTP| OLLAMA
     BRIDGE <-->|Loopback HTTP| SIDECAR
 ```
 
 ### 9.1 Desktop Components
-* **Tauri 2.0 Shell (`desktop/src-tauri/`)**: Standalone binary (`pai-desktop.exe`) orchestrating the workstation lifecycle and hosting frontend assets under a strict Content Security Policy (CSP).
-* **Python Loopback Bridge (`desktop/bridge_server.py`)**: Headless daemon launched on a loopback interface (`127.0.0.1`) using a dynamically assigned port and authenticated via a per-session `X-PAI-Token` header.
+* **Tauri 2.0 Shell (`desktop/src-tauri/`)**: Standalone binary (`hugur-desktop.exe`, with `pai-desktop.exe` alias) orchestrating the workstation lifecycle and hosting frontend assets under a strict Content Security Policy (CSP).
+* **Python Loopback Bridge (`desktop/bridge_server.py`)**: Headless daemon launched on a loopback interface (`127.0.0.1`) using a dynamically assigned port and authenticated via per-session `X-PAI-Token` (`X-HUGUR-Token` alias) headers.
 * **Native Win32 Dialogs (`desktop/bin/pai_folder_picker.cs`)**: Compiled C# helper invoking Win32 `IFileOpenDialog` (`FOS_PICKFOLDERS`), preventing console flicker during directory selection.
 * **UI Automation Agent (`desktop/bin/pai_ui_agent.cs`)**: Native driver exposing Windows UI Automation accessibility trees for desktop automation tasks.
 
@@ -253,7 +253,7 @@ graph TD
 
 ## 10. Local Sidecar & Inference Runtime Architecture
 
-To support inference beyond Ollama without introducing external server dependencies, PAI manages native sidecar processes:
+To support inference beyond Ollama without introducing external server dependencies, HUGUR AI manages native sidecar processes:
 
 ```
 [ bridge_server.py ] ──► Gate 1: Storage & Tool Verification
@@ -283,14 +283,14 @@ To support inference beyond Ollama without introducing external server dependenc
 The memory subsystem (`research/memory_optimizer.py`, `research/memory_probe.py`) prevents resource exhaustion during heavy reasoning workloads:
 
 * **Hardware Monitoring**: Real-time evaluation of host RAM pressure, VRAM availability, and system-wide CPU loads.
-* **Working Set Trimming**: Leverages Win32 `EmptyWorkingSet` to trim working sets of PAI-owned processes and sidecar child processes during state transitions.
+* **Working Set Trimming**: Leverages Win32 `EmptyWorkingSet` to trim working sets of HUGUR/PAI-owned processes and sidecar child processes during state transitions.
 * **Adaptive Context Window Budgeting**: Computes token allocation limits dynamically (`COMPRESSED` $\le 4096$, `BALANCED` $\le 8192$, `HIGH` $\le 32768$), guarding against runtime out-of-memory faults.
 
 ---
 
 ## 12. Deep Reasoning & Stuck-Recovery Cowork
 
-PAI implements structured reasoning and long-horizon task stability:
+HUGUR AI implements structured reasoning and long-horizon task stability:
 
 * **Deep Reasoning Engine (`research/deep_reasoning.py`)**:
   * Executes radial tree-of-thought exploration with step-by-step reflection loops.

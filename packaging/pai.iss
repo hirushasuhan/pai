@@ -28,12 +28,12 @@
 
 [Setup]
 AppId={{8B7B61CA-C450-4E87-9F1B-4198A82711C9}
-AppName=Personal Agentic AI (PAI)
+AppName=HUGUR AI
 AppVersion={#AppVersion}
-AppPublisher=PAI Project
+AppPublisher=HUGUR Project
 DefaultDirName={localappdata}\Programs\PAI
 UsePreviousAppDir=no
-DefaultGroupName=Personal Agentic AI
+DefaultGroupName=HUGUR AI
 DisableProgramGroupPage=yes
 DisableDirPage=no
 PrivilegesRequired=lowest
@@ -48,7 +48,7 @@ SetupIconFile=assets\pai.ico
 WizardImageFile=assets\wizard-large.bmp
 WizardSmallImageFile=assets\wizard-small.bmp
 UninstallDisplayIcon={app}\assets\pai.ico
-UninstallDisplayName=Personal Agentic AI (PAI)
+UninstallDisplayName=HUGUR AI (HUGUR Studio)
 WizardStyle=modern
 
 [Files]
@@ -59,10 +59,10 @@ Source: "{#AgreementPath}"; DestDir: "{app}"; DestName: "AGREEMENT.txt"; Flags: 
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Icons]
-Name: "{autoprograms}\Personal Agentic AI\PAI Studio"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\research\desktop_launcher.py"""; WorkingDir: "{app}"; IconFilename: "{app}\assets\pai.ico"; Comment: "Personal Agentic AI Studio"
-Name: "{autoprograms}\Personal Agentic AI\HUGUR Terminal"; Filename: "{app}\bin\hugur.exe"; WorkingDir: "{app}"; IconFilename: "{app}\assets\pai.ico"; Comment: "HUGUR Interactive Shell"
-Name: "{autoprograms}\Personal Agentic AI\PAI Terminal"; Filename: "{app}\bin\pai.exe"; WorkingDir: "{app}"; IconFilename: "{app}\assets\pai.ico"; Comment: "PAI Interactive Shell"
-Name: "{autodesktop}\PAI Studio"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\research\desktop_launcher.py"""; WorkingDir: "{app}"; IconFilename: "{app}\assets\pai.ico"; Comment: "Personal Agentic AI Studio"; Tasks: desktopicon
+Name: "{autoprograms}\HUGUR AI\HUGUR Studio"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\research\desktop_launcher.py"""; WorkingDir: "{app}"; IconFilename: "{app}\assets\pai.ico"; Comment: "HUGUR Studio"
+Name: "{autoprograms}\HUGUR AI\HUGUR Terminal"; Filename: "{app}\bin\hugur.exe"; WorkingDir: "{app}"; IconFilename: "{app}\assets\pai.ico"; Comment: "HUGUR Interactive Shell"
+Name: "{autoprograms}\HUGUR AI\PAI Terminal"; Filename: "{app}\bin\pai.exe"; WorkingDir: "{app}"; IconFilename: "{app}\assets\pai.ico"; Comment: "PAI Legacy Interactive Shell"
+Name: "{autodesktop}\HUGUR Studio"; Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\research\desktop_launcher.py"""; WorkingDir: "{app}"; IconFilename: "{app}\assets\pai.ico"; Comment: "HUGUR Studio"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\bin\pai.exe"; Parameters: "setup"; Description: "Run First-Run Setup (Hardware Survey & Model Setup)"; Flags: postinstall skipifsilent nowait unchecked
@@ -476,7 +476,7 @@ begin
         ExecuteRollback(AppDir, BinDir, ScriptPath, SubKey);
         if not WizardSilent() then
         begin
-          MsgBox('Personal Agentic AI (PAI) installation failed: PATH update helper script is missing.' + #13#10#13#10 +
+          MsgBox('HUGUR AI installation failed: PATH update helper script is missing.' + #13#10#13#10 +
                  'Installation has been rolled back. If this was an upgrade over an existing version, the previous installation has been removed; please re-run setup.', mbError, MB_OK);
         end;
         ExitProcess(3);
@@ -490,7 +490,7 @@ begin
           ExecuteRollback(AppDir, BinDir, ScriptPath, SubKey);
           if not WizardSilent() then
           begin
-            MsgBox('Personal Agentic AI (PAI) installation failed: unable to update User PATH environment variable (exit code ' + IntToStr(ResultCode) + ').' + #13#10#13#10 +
+            MsgBox('HUGUR AI installation failed: unable to update User PATH environment variable (exit code ' + IntToStr(ResultCode) + ').' + #13#10#13#10 +
                    'Installation has been rolled back. If this was an upgrade over an existing version, the previous installation has been removed; please re-run setup.', mbError, MB_OK);
           end;
           ExitProcess(3);

@@ -131,7 +131,7 @@ fn set_window_theme(window: tauri::WebviewWindow, dark: bool) {
 
 #[tauri::command]
 fn get_engine_status(state: tauri::State<AppState>) -> Result<serde_json::Value, String> {
-    let mut ver = "1.5.2-beta.1".to_string();
+    let mut ver = "1.5.2-beta.2".to_string();
     if let Ok(local_app) = std::env::var("LOCALAPPDATA") {
         for prog in ["HUGUR", "PAI"] {
             let v_file = Path::new(&local_app).join(format!("Programs/{}/VERSION", prog));
@@ -387,7 +387,7 @@ fn main() {
             if let Some(window) = app.get_webview_window("main") {
                 apply_native_titlebar_theme(&window, true);
             }
-            let status_i = MenuItemBuilder::with_id("status", "HUGUR Studio v1.5.2-beta.1 (Active)")
+            let status_i = MenuItemBuilder::with_id("status", "HUGUR Studio v1.5.2-beta.2 (Active)")
                 .enabled(false)
                 .build(app)?;
             let show_i = MenuItemBuilder::with_id("show", "Open HUGUR Studio").build(app)?;

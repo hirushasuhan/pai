@@ -834,7 +834,7 @@ class MultiAgentTeam:
                     self._service_offline = True
                     self._last_error = self._extract_concise_error(err_text) or (
                         "Local AI service (Ollama) is not running on 127.0.0.1:11434. "
-                        "Run 'pai setup' or start Ollama from the Start Menu."
+                        "Run 'hugur setup' or start Ollama from the Start Menu."
                     )
                     self.output_fn(f"  ❌ [{role}] {self._last_error}")
                     break

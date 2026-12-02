@@ -147,7 +147,7 @@ def prepare_memory_for_engine(
     # 2. Safe working-set trim & Python garbage collection
     trimmed_n = trim_own_and_sidecar_working_sets()
     if trimmed_n:
-        actions.append("Trimmed PAI runtime working-set buffers")
+        actions.append("Trimmed HUGUR runtime working-set buffers")
 
     # Small yield so OS releases evicted child memory cleanly
     if evicted_ol or "Stopped idle llama.cpp sidecar server" in actions:

@@ -108,7 +108,7 @@ def interactive(telemetry, agent_factory, lang, transport) -> None:
             if choice == "1":
                 show_hardware_status(telemetry)
             elif choice == "2":
-                q = input("PAI > ").strip()
+                q = input("HUGUR > ").strip()
                 if q:
                     run_task(agent, q)
                 else:

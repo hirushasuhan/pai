@@ -58,23 +58,32 @@ CANONICAL_SLASH_COMMANDS = {
 }
 
 HUGUR_ASCII_LOGO = (
-    r"  _   _ _   _  ____ _   _ ____  " + "\n"
-    r" | | | | | | |/ ___| | | |  _ \ " + "\n"
-    r" | |_| | | | | |  _| | | | |_) |" + "\n"
-    r" |  _  | |_| | |_| | |_| |  _ < " + "\n"
-    r" |_| |_|\___/ \____|\___/|_| \_\\"
+    r"  _   _  _   _   ____  _   _  ____  " + "\n"
+    r" | | | || | | | / ___|| | | ||  _ \ " + "\n"
+    r" | |_| || | | || |  _ | | | || |_) |" + "\n"
+    r" |  _  || |_| || |_| || |_| ||  _ < " + "\n"
+    r" |_| |_| \___/  \____| \___/ |_| \_\\"
 )
 
+HUGUR_BANNER_UNICODE_LOGO = [
+    " ██╗  ██╗ ██╗   ██╗  ██████╗  ██╗   ██╗ ██████╗ ",
+    " ██║  ██║ ██║   ██║ ██╔════╝  ██║   ██║ ██╔══██╗",
+    " ███████║ ██║   ██║ ██║  ███╗ ██║   ██║ ██████╔╝",
+    " ██╔══██║ ██║   ██║ ██║   ██║ ██║   ██║ ██╔══██╗",
+    " ██║  ██║ ╚██████╔╝ ╚██████╔╝ ╚██████╔╝ ██║  ██║",
+    " ╚═╝  ╚═╝  ╚═════╝   ╚═════╝   ╚═════╝  ╚═╝  ╚═╝",
+]
+
 HUGUR_UNICODE_BLOCK_LOGO = [
-    "█ █ █ █ █▀▀ █ █ █▀█",
-    "█▀█ █ █ █ █ █ █ █▀▄",
-    "▀ ▀ ▀▀▀ ▀▀▀ ▀▀▀ ▀ ▀",
+    "█ █  █ █  █▀▀   █ █  █▀█",
+    "█▀█  █ █  █ ▀█  █ █  █▀▄",
+    "▀ ▀  ▀▀▀  ▀▀▀▀  ▀▀▀  ▀ ▀",
 ]
 
 HUGUR_ASCII_FALLBACK_LOGO = [
-    r"_  _ _  _ ____ _  _ ____",
-    r"|__| |  | | __ |  | |__/",
-    r"|  | |__| |__] |__| |  \\",
+    r"_  _  _  _  ____  _  _  ____",
+    r"|__|  |  |  | __  |  |  |__/",
+    r"|  |  |__|  |__]  |__|  |  \\",
 ]
 
 # Legacy constant aliases preserved for backwards compatibility
@@ -417,18 +426,18 @@ def get_shell_logo_lines(color_enabled: bool = False, stream=sys.stdout) -> List
     lines: List[str] = []
     if use_blocks:
         for row in HUGUR_UNICODE_BLOCK_LOGO:
-            p = row[0:7]
-            a = row[7:13]
-            i = row[13:]
+            p = row[0:10]
+            a = row[10:16]
+            i = row[16:]
             if color_enabled:
                 lines.append(f"{BRIGHT_CYAN}{p}{RESET}{BRIGHT_BLUE}{a}{RESET}{BRIGHT_MAGENTA}{i}{RESET}")
             else:
                 lines.append(f"{p}{a}{i}")
     else:
         for row in HUGUR_ASCII_FALLBACK_LOGO:
-            p = row[0:8]
-            a = row[8:16]
-            i = row[16:]
+            p = row[0:12]
+            a = row[12:18]
+            i = row[18:]
             if color_enabled:
                 lines.append(f"{BRIGHT_CYAN}{p}{RESET}{BRIGHT_BLUE}{a}{RESET}{BRIGHT_MAGENTA}{i}{RESET}")
             else:
@@ -1607,13 +1616,13 @@ def edit_target_file(
                 if err_txt:
                     last_err = err_txt
                     low_err = err_txt.lower()
-                    if any(t in low_err for t in ("is not running", "connection refused", "10061", "pai setup", "start ollama")):
+                    if any(t in low_err for t in ("is not running", "connection refused", "10061", "hugur setup", "pai setup", "start ollama")):
                         spinner.stop()
                         return False, err_txt, None
             except Exception as e:
                 last_err = str(e)
                 low_err = last_err.lower()
-                if any(t in low_err for t in ("is not running", "connection refused", "10061", "pai setup", "start ollama")):
+                if any(t in low_err for t in ("is not running", "connection refused", "10061", "hugur setup", "pai setup", "start ollama")):
                     spinner.stop()
                     return False, f"Error: {e}", None
 
@@ -3206,15 +3215,26 @@ def get_shell_banner(
     info_line = get_shell_info_line(cols, color_enabled=color_enabled, install_root=install_root)
     sep_line = get_shell_separator_line(cols, color_enabled=color_enabled, stream=stream)
 
-    logo_text = colorize(HUGUR_ASCII_LOGO, BRIGHT_CYAN, color_enabled)
-    dev_text = colorize(DEVELOPER_CREDIT, DIM, color_enabled)
-    title_text = colorize("HUGUR AI Interactive Shell", BOLD, color_enabled)
+    use_blocks = can_encode_blocks(stream)
+    if use_blocks:
+        if color_enabled:
+            row_colors = (BRIGHT_CYAN, BRIGHT_CYAN, CYAN, CYAN, BRIGHT_BLUE, BRIGHT_MAGENTA)
+            logo_rows = [
+                f"{row_colors[idx]}{row}{RESET}" for idx, row in enumerate(HUGUR_BANNER_UNICODE_LOGO)
+            ]
+        else:
+            logo_rows = list(HUGUR_BANNER_UNICODE_LOGO)
+        logo_text = "\n".join(logo_rows)
+        title_line = colorize(f"HUGUR AI Interactive Shell  ·  {DEVELOPER_CREDIT}", BOLD, color_enabled)
+    else:
+        logo_text = colorize(HUGUR_ASCII_LOGO, BRIGHT_CYAN, color_enabled)
+        title_line = f"{colorize('HUGUR AI Interactive Shell', BOLD, color_enabled)}\n{colorize(DEVELOPER_CREDIT, DIM, color_enabled)}"
+
     hint_text = colorize("Type /help for available commands or /exit to quit.", DIM, color_enabled)
 
     return (
-        f"{logo_text}\n"
-        f"{title_text}\n"
-        f"{dev_text}\n"
+        f"\n{logo_text}\n\n"
+        f"{title_line}\n"
         f"{info_line}\n"
         f"{sep_line}\n"
         f"Model: {model_name} | Endpoint: {endpoint}\n"
@@ -3240,7 +3260,7 @@ def get_pinned_shell_notice_lines(
 
     return [
         f"Model: {model_name} | Endpoint: {endpoint}",
-        "Note: PAI gives the model your computer's date and time. It has no web access and its knowledge ends at a training cut-off.",
+        "Note: HUGUR AI gives the model your computer's date and time. It has no web access and its knowledge ends at a training cut-off.",
         "Mode: Stateless (each line is evaluated independently without prior conversation memory).",
         hint_text,
     ]
@@ -3814,11 +3834,11 @@ def execute_subcommand(argv: List[str]) -> int:
 def run_interactive_shell(
     input_fn: Optional[Callable[[str], str]] = None,
     output_fn: Optional[Callable[[str], None]] = None,
-    prompt_str: str = "pai> ",
+    prompt_str: str = "hugur> ",
     stream=sys.stdout,
 ) -> int:
     """
-    Runs the PAI interactive terminal REPL (ADR-014).
+    Runs the HUGUR interactive terminal REPL (ADR-014).
     Accepts custom input/output callables and stream for deterministic unit testing.
     """
     global _active_model_override
@@ -3859,7 +3879,8 @@ def run_interactive_shell(
             if os.environ.get("PAI_SIMPLE_PROMPT") == "1":
                 styled_prompt = colorize(prompt_str, BRIGHT_CYAN, color_enabled)
             else:
-                styled_prompt = f"{prompt_top}\n{colorize('└──pai> ', BRIGHT_CYAN, color_enabled)}"
+                branch = "└── " if can_encode_blocks(stream) else "`-- "
+                styled_prompt = f"{prompt_top}\n{colorize(branch + prompt_str, BRIGHT_CYAN, color_enabled)}"
 
             try:
                 line = input_fn(styled_prompt)
@@ -4421,14 +4442,38 @@ def run_interactive_shell(
 
                 spinner = ThinkingSpinner(stream) if cmd_name == "chat" else None
                 capture = CaptureStream(stream, on_first_write=spinner.stop if spinner else None)
+
+                class _SpinnerStopStderr:
+                    def __init__(self, target, stop_fn):
+                        self._target = target
+                        self._stop_fn = stop_fn
+                        self._stopped = False
+
+                    def write(self, data: str) -> int:
+                        if data and not self._stopped and self._stop_fn:
+                            self._stopped = True
+                            self._stop_fn()
+                        return self._target.write(data)
+
+                    def flush(self) -> None:
+                        self._target.flush()
+
+                    def __getattr__(self, name):
+                        return getattr(self._target, name)
+
+                stderr_proxy = _SpinnerStopStderr(sys.stderr, spinner.stop if spinner else None)
                 try:
                     if spinner:
                         spinner.start()
-                    with contextlib.redirect_stdout(capture):
+                    with contextlib.redirect_stdout(capture), contextlib.redirect_stderr(stderr_proxy):
                         execute_subcommand(exec_argv)
                 except KeyboardInterrupt:
+                    if spinner:
+                        spinner.stop()
                     output_fn("\n[Operation cancelled by user]")
                 except Exception as e:
+                    if spinner:
+                        spinner.stop()
                     output_fn(colorize(f"Error: {e}", RED, color_enabled))
                 finally:
                     if spinner:

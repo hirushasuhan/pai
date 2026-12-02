@@ -195,7 +195,7 @@ def fetch_live_weather(query: str = "", timeout: float = 6.0) -> Tuple[bool, str
     Returns (success, formatted_message, raw_data_dict).
     """
     if not is_internet_enabled():
-        return False, "Internet access is disabled in PAI settings (/internet on to enable).", {}
+        return False, "Internet access is disabled in HUGUR settings (/internet on to enable).", {}
 
     # Extract location from query if provided
     raw_loc = ""
@@ -381,7 +381,7 @@ def search_openalex_works(query: str, max_results: int = 3, timeout: float = 4.0
 def search_web(query: str, max_results: int = 5, timeout: float = 6.0) -> Tuple[bool, str, List[Dict[str, str]]]:
     """Perform multi-source verified web search using DuckDuckGo Lite, Wikipedia, and Tech News."""
     if not is_internet_enabled():
-        return False, "Internet access is disabled in PAI settings (/internet on to enable).", []
+        return False, "Internet access is disabled in HUGUR settings (/internet on to enable).", []
 
     q = (query or "").strip()
     if not q:
@@ -717,7 +717,7 @@ def get_live_grounding_context(query: str, timeout: float = 6.0) -> Tuple[bool, 
 def fetch_url_text(url: str, max_chars: int = 6000, timeout: float = 8.0) -> Tuple[bool, str]:
     """Safely fetch a webpage and extract clean readable text."""
     if not is_internet_enabled():
-        return False, "Internet access is disabled in PAI settings."
+        return False, "Internet access is disabled in HUGUR settings."
 
     target = url.strip()
     if target.lower().startswith("www."):

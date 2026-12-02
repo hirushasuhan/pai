@@ -1217,7 +1217,7 @@ def compact_number_formatter(n):
             self.assertFalse(os.path.exists(os.path.join(out_dir, "solution.py")))
             with open(path, "r", encoding="utf-8") as f:
                 content = f.read()
-            self.assertIn("# [UNVERIFIED] Rejected by PAI verification gate: REPAIR_EXHAUSTED", content)
+            self.assertIn("# [UNVERIFIED] Rejected by HUGUR verification gate: REPAIR_EXHAUSTED", content)
             self.assertIn("def add(a, b):", content)
 
             # Collision without overwrite=True raises FileExistsError

@@ -39,7 +39,7 @@ ALLOWED_CONSENT_MODES = ("ask", "always", "never")
 
 SERVICE_OFFLINE_GUIDANCE = (
     "Local AI service (Ollama) is not running on 127.0.0.1:11434. "
-    "Run 'pai setup' or start Ollama from the Start Menu."
+    "Run 'hugur setup' or start Ollama from the Start Menu."
 )
 
 

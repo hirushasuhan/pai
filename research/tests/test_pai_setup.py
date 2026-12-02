@@ -808,7 +808,7 @@ class TestPaiSetupP3(unittest.TestCase):
             verify_catalog_payload(old_cat, trust_keys=TEST_TRUST_KEYS, state_path=self.state_file)
         self.assertIn("expired", str(ctx.exception))
         self.assertIn("policy D20", str(ctx.exception))
-        self.assertIn("official PAI releases", str(ctx.exception))
+        self.assertIn("official HUGUR releases", str(ctx.exception))
 
         # Case B: Corrupted state file
         corrupt_state = Path(self.tmp_dir) / "corrupt_state.json"

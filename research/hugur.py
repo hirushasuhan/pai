@@ -11,8 +11,9 @@ import sys
 from pathlib import Path
 
 _RESEARCH_DIR = str(Path(__file__).resolve().parent)
-if _RESEARCH_DIR not in sys.path:
-    sys.path.insert(0, _RESEARCH_DIR)
+if _RESEARCH_DIR in sys.path:
+    sys.path.remove(_RESEARCH_DIR)
+sys.path.insert(0, _RESEARCH_DIR)
 
 import pai  # noqa: E402
 

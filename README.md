@@ -6,7 +6,9 @@
   <img src="public/hugur-logo-512.png" alt="HUGUR AI Logo" width="84" />
 </p>
 
-**Status (2026-11-28):**
+**Status (2026-12-03):**
+- **Release v1.5.2-beta.1 / v1.5.2-beta.2 (HUGUR AI Rebrand, `hugur` CLI Launcher, Monochrome Studio & `Project-HUGUR` Updater):** Rebranded the workstation, CLI, and Rust policy core to **HUGUR AI** / **HUGUR Studio** (`com.hugur.studio`, `hugur-desktop.exe`, `hugur-core.exe`, native `bin/hugur.exe` with automatic User `PATH` registration and legacy `pai` compatibility shims), updated the auto-updater target to `hirushasuhan/Project-HUGUR`, shipped the monochrome architectural icon set (`HUGUR Studio.lnk`), and completed full UI/CLI copy synchronization.
+- **Release v1.5.1-beta.2 (Monochrome Studio UI & Responsive Snap Layout):** Standardized pure-polarity dark/light themes, collapsible sidebar rail (`Ctrl+B`), Windows 11 Snap Layouts with DWM native titlebar theme sync, and `known_storage_roots` model path self-healing.
 - **Release v1.5.1-beta.1 (Memory Optimizer, Local Sidecars, Keyless FLUX Fallback & MCP Hub):** Introduced active memory pressure monitoring and working set trimming via Win32 `EmptyWorkingSet`, isolated local inference sidecars (`llama-server`, `sd-cli`) on loopback `127.0.0.1:11435` with Gate 1 and Gate 3 admission controls, keyless FLUX fallback with PNG/JPEG magic byte verification, and multi-agent Model Context Protocol (MCP) hub with DPAPI credential encryption.
 - **Release v1.5.0 (Deep Reasoning, Stuck-Recovery Cowork, Offline Air-Gap Mode & PC Control):** Added tree-of-thought deep reasoning engine with thought graph visualization, automated stuck-recovery watchdog in `cowork.py`, native Windows UI Automation (UIA) desktop driver, complete offline air-gap mode with fail-closed socket guards, and hardened release updater verifying GitHub manifest digests and non-downgrade SemVer rules.
 - **Release v1.4.2 / v1.4.0 (Silent Startup, Background Update Applicator & Process Management):** Headless launcher without terminal console popups, atomic background update applicator (`apply_pending_update.py`), automatic cleanup of orphaned bridge server instances, and pause/resume download engine.
@@ -137,7 +139,7 @@ cargo test                                           # unit tests
 cargo run -- --conformance ../research/conformance   # golden vectors (tier + URL)
 ```
 
-CI also runs `cargo fmt --check`, `cargo clippy -D warnings`, a vector drift check and a 10,000-case differential fuzz against the Python reference. The Rust core binary (`pai-core.exe`, SHA-256 `6f13d494...`) provides memory-safe tier, URL, secret scanning, and release verification policies.
+CI also runs `cargo fmt --check`, `cargo clippy -D warnings`, a vector drift check and a 10,000-case differential fuzz against the Python reference. The Rust core binaries (`hugur-core.exe` / `pai-core.exe`) provide memory-safe tier, URL, secret scanning, and release verification policies.
 
 ---
 
@@ -151,12 +153,13 @@ The core repository does **not** bundle model weights. Real inference requires a
 
 The packaging and distribution subsystem ([ADR-013](docs/adr/ADR-013-installer-and-distribution.md), [PACKAGING_SPEC.md](docs/PACKAGING_SPEC.md)) delivers standalone native executables, installers, and automated background update workflows:
 
-- **Windows Desktop Workstation (`v1.2.0` – `v1.5.1`):**
+- **Windows Desktop Workstation (`v1.2.0` – `v1.5.2`):**
   - **Standalone Application:** `hugur-desktop.exe` (with `pai-desktop.exe` compatibility alias; Tauri 2.0 + Rust shell for **HUGUR Studio**).
-  - **Installer:** `PAI-Setup-<version>-x64.exe` (per-user Inno Setup installer, no administrator privileges required).
+  - **CLI Launchers:** Native `bin/hugur.exe` and `bin/pai.exe` compiled from `packaging/launcher/launcher.c` with BCrypt SHA-256 core verification and automatic User `PATH` registration.
+  - **Installer:** `PAI-Setup-<version>-win-x64.exe` (per-user Inno Setup installer, no administrator privileges required).
   - **Prerequisites & Model Management:** Automatic detection and guided configuration of local Ollama server and sidecar runtimes (`llama-server`, `sd-cli`).
   - **Hardware-Aware Model Selection:** Dynamically recommends verified open-weights models matching host RAM, VRAM, and storage headroom.
-  - **Software Auto-Updater:** Integrated update manager with SHA-256 and manifest verification, background pending update applicator, and user-selectable Stable and Beta/Preview channels.
+  - **Software Auto-Updater:** Integrated update manager targeting `hirushasuhan/Project-HUGUR` with SHA-256 and manifest verification, background pending update applicator, and user-selectable Stable and Beta/Preview channels.
 - **Payload Builder:** `packaging/build_payload.py` extracts release assets from git tags via `git archive`, validates `core/` and `research/` tree integrity, enforces PE/ELF binary formats, and generates canonical ADR-005 manifests.
 
 ---
@@ -182,7 +185,7 @@ HUGUR/
 ├── packaging/                    # Release packaging and distribution
 │   ├── build_payload.py          # Reproducible payload builder (PE/ELF checks, git archive)
 │   ├── pai.iss                   # Inno Setup Windows installer script
-│   └── launcher/                 # Native C launcher (launcher.c -> pai.exe)
+│   └── launcher/                 # Native C launcher (launcher.c -> hugur.exe / pai.exe)
 │
 ├── docs/
 │   ├── ARCHITECTURE.md           # Architecture, IPC + telemetry schema v1, desktop workstation

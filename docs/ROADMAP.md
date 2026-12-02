@@ -1,8 +1,8 @@
 # Engineering Roadmap (Phases 1 - 5)
 
-This roadmap outlines the systematic development of the **Personal Agentic AI (PAI)** from an agile Python research prototype to a high-performance, privacy-focused native intelligence engine and standalone desktop workstation.
+This roadmap outlines the systematic development of **HUGUR AI** (formerly **Personal Agentic AI / PAI**) from an agile Python research prototype to a high-performance, privacy-focused native intelligence engine and standalone desktop workstation.
 
-_Last reviewed: 2026-11-28. Phase 1 closed at `05c9739`; Phase 2 Slices 1-2 verified; Track L (Local Assistant M1-M7) complete; Packaging (Inno Setup, native launcher) complete; Desktop Workstation Track (Tauri 2.0 shell, dual themes, model management) delivered in v1.2.0; Auto-Updater delivered in v1.3.0 and hardened in v1.4.0/v1.4.2; Deep Reasoning, Stuck-Recovery Cowork, Offline Air-Gap Mode, and UIA PC Automation delivered in v1.5.0; Memory Optimizer, Local Sidecars (llama-server, sd-cli), Keyless FLUX Fallback, and MCP Hub delivered in v1.5.1-beta.1. Risks R1–R16 mitigated or closed — see [PROJECT_REVIEW.md](PROJECT_REVIEW.md), [THREAT_MODEL.md](THREAT_MODEL.md), and [STRIDE_THREAT_MODEL.md](STRIDE_THREAT_MODEL.md)._
+_Last reviewed: 2026-12-03. Phase 1 closed at `05c9739`; Phase 2 Slices 1-2 verified; Track L (Local Assistant M1-M7) complete; Packaging (Inno Setup, native `hugur.exe`/`pai.exe` launchers) complete; Desktop Workstation Track (Tauri 2.0 shell, dual themes, model management) delivered in v1.2.0; Auto-Updater delivered in v1.3.0 and hardened in v1.4.0/v1.4.2; Deep Reasoning, Stuck-Recovery Cowork, Offline Air-Gap Mode, and UIA PC Automation delivered in v1.5.0; Memory Optimizer, Local Sidecars (`llama-server`, `sd-cli`), Keyless FLUX Fallback, and MCP Hub delivered in v1.5.1-beta.1; Monochrome UI + Windows 11 Snap Layouts delivered in v1.5.1-beta.2; HUGUR AI / HUGUR Studio rebrand, `Project-HUGUR` updater target, monochrome icon set, and `hugur` CLI launcher PATH setup delivered in v1.5.2-beta.1 / v1.5.2-beta.2. Risks R1–R16 mitigated or closed — see [PROJECT_REVIEW.md](PROJECT_REVIEW.md), [THREAT_MODEL.md](THREAT_MODEL.md), and [STRIDE_THREAT_MODEL.md](STRIDE_THREAT_MODEL.md)._
 
 ---
 
@@ -10,7 +10,7 @@ _Last reviewed: 2026-11-28. Phase 1 closed at `05c9739`; Phase 2 Slices 1-2 veri
 
 ```mermaid
 gantt
-    title Personal Agentic AI Development Roadmap
+    title HUGUR AI (formerly PAI) Development Roadmap
     dateFormat  YYYY-MM-DD
     section Phase 1: Research Prototype
     Python agentic loop, telemetry, hardening (done)     :done, 2026-10-01, 2026-10-05
@@ -30,9 +30,11 @@ gantt
     v1.2.0 Tauri 2.0 shell, dual themes, folder picker   :done, 2026-11-08, 2026-11-14
     v1.3.0 Auto-updater & multi-channel flow (done)      :done, 2026-11-15, 2026-11-22
     v1.4.0 / v1.4.2 Background updater & silent start    :done, 2026-11-22, 2026-11-23
-    section v1.5.0 & v1.5.1 Subsystems
+    section v1.5.0 & v1.5.2 Subsystems
     v1.5.0 Air-gap, Deep Reasoning, Cowork & UIA PC control :done, 2026-11-24, 2026-11-26
     v1.5.1-beta.1 Memory optimizer, sidecars, MCP hub    :done, 2026-11-26, 2026-11-28
+    v1.5.1-beta.2 Monochrome UI & Win11 snap layout      :done, 2026-12-01, 2026-12-02
+    v1.5.2-beta.1/.2 HUGUR AI rebrand & CLI distribution :done, 2026-12-02, 2026-12-03
     section Phase 4: Sandboxed Code Verification
     Windows Sandbox & AppContainer runner (done)         :done, 2026-10-10, 2026-10-25
     Verify loop & tagged codec parity (done)             :done, 2026-10-13, 2026-10-14
@@ -152,17 +154,18 @@ Windows Sandbox (networking disabled, one writable output folder) is evaluated f
 | M3 | `pai analyze <folder>` | Complete — Nonce-framed context, 35+ secret patterns, entry-point and risk extraction. |
 | M4 | `pai docs <file>` | Complete — txt/md/csv safe ingestion, formula neutralization, terminal sanitization. |
 | M5 | `pai forecast` | Complete — Backtested forecasting (naive, seasonal, moving average, linear, Holt-Winters). |
-| M6 | Local web interface & desktop workstation | Complete — Replaced by native Tauri 2.0 desktop application (`pai-desktop.exe`). |
+| M6 | Local web interface & desktop workstation | Complete — Replaced by native Tauri 2.0 desktop application (`hugur-desktop.exe` / `pai-desktop.exe`). |
 | M7 | Singlish response-quality gate | Complete — Frozen 25-prompt gate with automated heuristic scoring. |
 
 ---
 
-## Desktop Workstation & Auto-Updater Track (Delivered v1.2.0 – v1.4.2)
+## Desktop Workstation & Auto-Updater Track (Delivered v1.2.0 – v1.5.2)
 
 - **v1.2.0 (Native Desktop Application)**: Tauri 2.0 + Rust shell (`pai-desktop.exe`), headless Python bridge server (`127.0.0.1:8765`), dual Workstation themes (Clean Light & Deep Space Dark), native Win32 `IFileOpenDialog` (`pai_folder_picker.exe`), interactive Model Install modal with custom destination selection and real-time disk storage telemetry.
 - **v1.3.0 (Software Auto-Updater)**: Native update manager with cryptographic Ed25519 verification, GitHub Releases API integration, configurable Stable and Beta/Preview channels, in-app download telemetry, and atomic restart.
 - **v1.4.0 (Background Applicator & Download Engine)**: Staged update applicator (`desktop/apply_pending_update.py`), pause/resume/cancel download engine with layer cache preservation, and automated cleanup of stale bridge servers.
 - **v1.4.2 (Silent Launch & Parity)**: Headless workstation launcher without terminal console popups, unified release packaging, and cross-channel test validation.
+- **v1.5.2-beta.1 / v1.5.2-beta.2 (HUGUR AI Rebrand, `Project-HUGUR` Updater & `hugur.exe` CLI Distribution)**: Rebranded product shell and UI to HUGUR AI / HUGUR Studio (`com.hugur.studio`, `hugur-desktop.exe`, `hugur-core.exe`), shipped monochrome icon assets (`HUGUR Studio.lnk`), bundled native `bin/hugur.exe` alongside `bin/pai.exe` with validated HKCU User `PATH` setup, and pointed auto-updates to `hirushasuhan/Project-HUGUR`.
 
 ---
 
@@ -200,7 +203,7 @@ Windows Sandbox (networking disabled, one writable output folder) is evaluated f
 
 ---
 
-## Roadmap Risks (Current Status as of 2026-11-28)
+## Roadmap Risks (Current Status as of 2026-12-03)
 
 | ID | Risk | Status | Where handled |
 |----|------|--------|---------------|

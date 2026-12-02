@@ -825,13 +825,13 @@ def ensure_ollama_server(timeout: float = 8.0, custom_models_path: Optional[str]
     # Check if Ollama is currently online
     is_online = False
     try:
-        req = urllib.request.Request("http://127.0.0.1:11434/api/version", headers={"User-Agent": "PAI-Desktop/1.1"})
+        req = urllib.request.Request("http://127.0.0.1:11434/api/version", headers={"User-Agent": "HUGUR-Desktop/1.5"})
         with urllib.request.urlopen(req, timeout=1.0) as r:
             if r.status == 200:
                 is_online = True
     except Exception:
         try:
-            req = urllib.request.Request("http://127.0.0.1:11434/api/tags", headers={"User-Agent": "PAI-Desktop/1.1"})
+            req = urllib.request.Request("http://127.0.0.1:11434/api/tags", headers={"User-Agent": "HUGUR-Desktop/1.5"})
             with urllib.request.urlopen(req, timeout=1.0) as r:
                 if r.status == 200:
                     is_online = True
@@ -1071,7 +1071,7 @@ def get_all_installed_local_models() -> Tuple[List[Dict[str, Any]], bool]:
 
     # 1. Probe Ollama live endpoint
     try:
-        req = urllib.request.Request("http://127.0.0.1:11434/api/tags", headers={"User-Agent": "PAI-Desktop/1.1"})
+        req = urllib.request.Request("http://127.0.0.1:11434/api/tags", headers={"User-Agent": "HUGUR-Desktop/1.5"})
         with urllib.request.urlopen(req, timeout=1.5) as resp:
             data = json.loads(resp.read().decode("utf-8"))
             for m in data.get("models", []):
@@ -1216,7 +1216,7 @@ def delete_local_model(model_name: str) -> Tuple[bool, str]:
         req = urllib.request.Request(
             url,
             data=payload,
-            headers={"Content-Type": "application/json", "User-Agent": "PAI-Desktop/1.1"},
+            headers={"Content-Type": "application/json", "User-Agent": "HUGUR-Desktop/1.5"},
             method="DELETE",
         )
         with urllib.request.urlopen(req, timeout=15) as resp:
@@ -2526,7 +2526,7 @@ def run_local_model_fusion(
 # -------------------------------------------------------------------------
 # Software Update Management Subsystem (ADR-005, TUF-Lite, GitHub Releases)
 # -------------------------------------------------------------------------
-PAI_CURRENT_VERSION = "1.5.2-beta.1"
+PAI_CURRENT_VERSION = "1.5.2-beta.2"
 try:
     _curr_dir = Path(__file__).resolve().parent
     _v_candidates = [

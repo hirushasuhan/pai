@@ -2244,7 +2244,7 @@ def stage_unverified_artifact(
 
     clean_reason = "".join(ch for ch in str(rejection_reason) if 32 <= ord(ch) <= 126)
     header = (
-        f"# [UNVERIFIED] Rejected by PAI verification gate: {clean_reason}\n"
+        f"# [UNVERIFIED] Rejected by HUGUR verification gate: {clean_reason}\n"
         "# WARNING: This candidate solution did NOT pass verification. Inspect before use.\n\n"
     )
     content = header + solution_code.lstrip()

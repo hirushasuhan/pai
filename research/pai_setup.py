@@ -543,7 +543,7 @@ def verify_catalog_payload(
                 days = age_seconds / 86400
                 raise CatalogSecurityError(
                     f"Catalog has expired ({days:.1f} days old; maximum freshness is 90 days per policy D20). "
-                    "Please download an updated signed catalog from the official PAI releases repository."
+                    "Please download an updated signed catalog from the official HUGUR releases repository."
                 )
             if age_seconds < -86400:  # Clock skew beyond 24h into future
                 raise CatalogSecurityError("Catalog issued_utc is in the future")
@@ -958,8 +958,8 @@ def verify_authenticode_publisher(
         err_msg = proc.stderr.strip() or proc.stdout.strip()
         logger.error("Authenticode verification failed: %s (code %d)", err_msg, proc.returncode)
         raise OllamaVerificationError(
-            "Ollama digital signature did not match the publisher certificate known to PAI. "
-            "If Ollama was recently updated or renewed its certificate, start Ollama manually from the Start Menu, or run 'pai setup'."
+            "Ollama digital signature did not match the publisher certificate known to HUGUR. "
+            "If Ollama was recently updated or renewed its certificate, start Ollama manually from the Start Menu, or run 'hugur setup'."
         )
     except Exception as e:
         if isinstance(e, OllamaVerificationError):
@@ -1656,7 +1656,7 @@ def run_setup(args: argparse.Namespace) -> int:
         recs_dicts = [asdict(r) for r in recommendations]
         emitter.emit("fit", recommendations=recs_dicts)
 
-        print("\n================ PAI Setup Hardware Survey & Recommendations ================")
+        print("\n================ HUGUR Setup Hardware Survey & Recommendations ================")
         if survey.avail_ram_mb is not None and survey.total_ram_mb is not None:
             print(f"RAM:   {survey.avail_ram_mb:.1f} MB available / {survey.total_ram_mb:.1f} MB total ({survey.ram_source})")
         else:
@@ -1702,8 +1702,8 @@ def run_setup(args: argparse.Namespace) -> int:
             print(f"  License: {lic.get('name', 'Unknown')} ({lic.get('url', 'N/A')}) - Status: {lic.get('license_status', 'unverified')}")
             print(f"  Signed Catalog Digest: {expected_digest}")
         else:
-            print(f"\n[WARNING] Model '{args.pull_model}' is NOT present in the signed PAI catalog.")
-            print("  It has not been verified or tested for compatibility or licensing by PAI.")
+            print(f"\n[WARNING] Model '{args.pull_model}' is NOT present in the signed HUGUR catalog.")
+            print("  It has not been verified or tested for compatibility or licensing by HUGUR.")
             if not args.allow_unverified_model:
                 emitter.emit(
                     "error",

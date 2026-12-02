@@ -353,7 +353,7 @@ class DesktopOrchestrator:
             compact_wins = [{"title": w.get("title"), "proc": w.get("process")} for w in windows[:12]]
 
             planner_prompt = (
-                "You are PAI's Desktop Control Commander. Plan ONE safe next step to achieve the user goal.\n"
+                "You are HUGUR's Desktop Control Commander. Plan ONE safe next step to achieve the user goal.\n"
                 "Respond with ONLY a single JSON object:\n"
                 '{"action": "focus|launch|click|uia_click|move|drag|scroll|type|key|hotkey|wait|ask_confirm|done", '
                 '"params": {...}, "reason": "short explanation"}\n'

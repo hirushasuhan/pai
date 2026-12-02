@@ -110,12 +110,12 @@ BUILTIN_MCP_REGISTRY_CATALOG: List[Dict[str, Any]] = [
         "supports_read_only": True,
         "supports_lockdown": False,
         "trust_tier": "Reference",
-        "description": "Structured branching and revision problem-solving complement to PAI CRASH/ThoughtGraph.",
+        "description": "Structured branching and revision problem-solving complement to HUGUR CRASH/ThoughtGraph.",
     },
     {
         "id": "pai-windows-mcp",
         "name": "pai-windows-desktop",
-        "title": "PAI Built-in Windows UIA MCP",
+        "title": "HUGUR Built-in Windows UIA MCP",
         "source": "pai/windows_mcp_server",
         "transport": "stdio",
         "command": f"{sys.executable} -m windows_mcp_server",
@@ -123,7 +123,7 @@ BUILTIN_MCP_REGISTRY_CATALOG: List[Dict[str, Any]] = [
         "supports_read_only": True,
         "supports_lockdown": True,
         "trust_tier": "Native",
-        "description": "Native PAI Windows UI Automation, screenshot, click, type, and app-launch MCP server.",
+        "description": "Native HUGUR Windows UI Automation, screenshot, click, type, and app-launch MCP server.",
     },
 ]
 

@@ -76,7 +76,7 @@ class TestInstallerP5(unittest.TestCase):
                 ps_script = (
                     f"Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{{8B8A618C-8A6A-4A02-A6F2-D5E79B6A1A2E}}_is1' -Name 'InstallLocation' -Value '{real_install}\\' -ErrorAction SilentlyContinue; "
                     f"$sh = New-Object -ComObject WScript.Shell; "
-                    f"$desktopLnk = [System.IO.Path]::Combine([Environment]::GetFolderPath('Desktop'), 'PAI Studio.lnk'); "
+                    f"$desktopLnk = [System.IO.Path]::Combine([Environment]::GetFolderPath('Desktop'), 'HUGUR Studio.lnk'); "
                     f"$sc = $sh.CreateShortcut($desktopLnk); "
                     f"$sc.TargetPath = '{real_install}\\python\\pythonw.exe'; "
                     f"$sc.Arguments = '\"{real_install}\\research\\desktop_launcher.py\"'; "

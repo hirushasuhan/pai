@@ -686,8 +686,8 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     if has_profile:
         print(f"Machine Profile      : Active ({prof_path})")
     else:
-        print("Machine Profile      : Not calibrated -- run pai calibrate")
-        print("  Recommendation: Run 'pai calibrate' to establish machine-specific baselines.")
+        print("Machine Profile      : Not calibrated -- run hugur calibrate")
+        print("  Recommendation: Run 'hugur calibrate' to establish machine-specific baselines.")
 
     print("\n--- Safe Ingestion Limits ---")
     print(
@@ -1031,7 +1031,7 @@ def cmd_route(args: argparse.Namespace) -> int:
     """Executes ModelRouter routing decision and displays result or explanation."""
     cmd_name = getattr(args, "command_name", None)
     if not cmd_name:
-        print("Error: Missing command argument. Example: 'pai route code'")
+        print("Error: Missing command argument. Example: 'hugur route code'")
         return 1
 
     router = ModelRouter(load_system_profile=True)
@@ -1504,7 +1504,7 @@ def cmd_code(args) -> int:
 
     # If generating a solution (task is provided), --out is strictly required
     if getattr(args, "task", "") and not getattr(args, "out", None):
-        print("Error: Staging output directory (--out) is required for 'pai code'.", file=sys.stderr)
+        print("Error: Staging output directory (--out) is required for 'hugur code'.", file=sys.stderr)
         return 1
 
     # 2. Setup VerifyLoop
@@ -1552,7 +1552,7 @@ def cmd_code(args) -> int:
 
     # 4. From here on, code generation and artifact staging is requested: --out is strictly required
     if not getattr(args, "out", None):
-        print("Error: Staging output directory (--out) is required for 'pai code'.", file=sys.stderr)
+        print("Error: Staging output directory (--out) is required for 'hugur code'.", file=sys.stderr)
         return 1
 
     # 5. Model selection / routing
@@ -1906,7 +1906,7 @@ def cmd_analyze(args) -> int:
 
     target_folder = getattr(args, "folder", None)
     if not target_folder:
-        print("Error: Target folder path is required for 'pai analyze'.", file=sys.stderr)
+        print("Error: Target folder path is required for 'hugur analyze'.", file=sys.stderr)
         return 1
 
     if not os.path.exists(target_folder) or not os.path.isdir(target_folder):
@@ -2348,7 +2348,7 @@ def cmd_docs(args) -> int:
 
     target_file = getattr(args, "file", None)
     if not target_file:
-        print("Error: Target document file path is required for 'pai docs'.", file=sys.stderr)
+        print("Error: Target document file path is required for 'hugur docs'.", file=sys.stderr)
         return 1
 
     if not os.path.exists(target_file) or os.path.isdir(target_file):
@@ -3463,6 +3463,7 @@ def cmd_chat(args) -> int:
                 "connection refused",
                 "10061",
                 "failed to establish a new connection",
+                "hugur setup",
                 "pai setup",
                 "start ollama",
             )
@@ -3572,7 +3573,7 @@ def cmd_memory(args: argparse.Namespace) -> int:
                     for e in entries:
                         print(f"  * {e.key}: {e.content}")
             if not has_any:
-                print("No memory entries found. Use 'pai memory set' or say 'Remember that...' in chat.")
+                print("No memory entries found. Use 'hugur memory set' or say 'Remember that...' in chat.")
         return 0
 
     elif action == "set":
@@ -3626,7 +3627,7 @@ def cmd_voice(args: argparse.Namespace) -> int:
             if getattr(args, "json", False):
                 print(json.dumps({"profile": None}))
             else:
-                print("No writing voice profile configured. Run 'pai voice setup' with text samples to create one.")
+                print("No writing voice profile configured. Run 'hugur voice setup' with text samples to create one.")
             return 0
         if getattr(args, "json", False):
             print(json.dumps(asdict(prof), indent=2))
@@ -3690,7 +3691,7 @@ def cmd_cowork(args: argparse.Namespace) -> int:
         else:
             print("=== HUGUR Cowork Tasks ===")
             if not tasks:
-                print("No cowork tasks found. Create one using 'pai cowork new --title \"...\" --goal \"...\"'")
+                print("No cowork tasks found. Create one using 'hugur cowork new --title \"...\" --goal \"...\"'")
             for t in tasks:
                 print(f"[{t.status}] ID: {t.task_id} | {t.title}")
                 print(f"    Goal: {t.goal[:80]}...")
@@ -3733,7 +3734,7 @@ def cmd_cowork(args: argparse.Namespace) -> int:
             else:
                 print("=== Connected Workspace Folders ===")
                 if not folders:
-                    print("No folders mounted. Mount one with 'pai cowork mount --folder <path>'")
+                    print("No folders mounted. Mount one with 'hugur cowork mount --folder <path>'")
                 for f in folders:
                     print(f"  * [{f.folder_id}] {f.name} -> {f.host_path}")
             return 0
@@ -3936,8 +3937,9 @@ def main(argv: Optional[List[str]] = None, prog: Optional[str] = None) -> int:
 
     try:
         if args.subcommand in ("generate",):
+            cli_prog = "hugur" if (prog == "hugur" or os.environ.get("HUGUR_CLI_PROG") == "hugur") else "pai"
             print(f"Notice: Direct command execution '{args.subcommand}' is deferred to Milestone M6+.")
-            print(f"        Use 'pai route {args.subcommand}' to evaluate adaptive routing decisions.")
+            print(f"        Use '{cli_prog} route {args.subcommand}' to evaluate adaptive routing decisions.")
             return 0
 
         if args.subcommand == "code":

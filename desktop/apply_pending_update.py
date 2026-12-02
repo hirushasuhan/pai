@@ -363,10 +363,14 @@ def check_and_apply_pending() -> bool:
                 for bf in ["bridge_server.py", "desktop_launcher.py", "apply_pending_update.py"]:
                     _copy_if_different(pai_dir / bf, pai_dir / "desktop" / bf)
 
-            # Sync updated research/*.py files into flat top-level install dir if present
+            # Sync updated research/*.py and data files into flat top-level install dir if present
             if (pai_dir / "research").is_dir() and (pai_dir / "agent_core.py").is_file():
                 for py_f in (pai_dir / "research").glob("*.py"):
                     _copy_if_different(py_f, pai_dir / py_f.name)
+                for data_name in ("model_profiles.json", "catalog.json", "trust.json"):
+                    src_data = pai_dir / "research" / data_name
+                    if src_data.is_file():
+                        _copy_if_different(src_data, pai_dir / data_name)
 
             success = True
             _log_update(f"[OK] Successfully extracted and deployed v{target_version} update files.")

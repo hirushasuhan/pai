@@ -138,8 +138,8 @@ class TestServiceManagerADR014(unittest.TestCase):
         set_ollama_consent_mode("always", self.config_dir)
 
         guidance_err = (
-            "Ollama digital signature did not match the publisher certificate known to PAI. "
-            "If Ollama was recently updated or renewed its certificate, start Ollama manually from the Start Menu, or run 'pai setup'."
+            "Ollama digital signature did not match the publisher certificate known to HUGUR. "
+            "If Ollama was recently updated or renewed its certificate, start Ollama manually from the Start Menu, or run 'hugur setup'."
         )
         with patch.object(mgr, "is_running", return_value=False):
             with patch("pai_setup.verify_authenticode_publisher", side_effect=OllamaVerificationError(guidance_err)):

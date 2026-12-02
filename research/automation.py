@@ -1348,7 +1348,7 @@ def execute_automation_task(
         return ok, msg
 
     msg = (
-        f"Unsupported automation request: '{raw}'. For safety, PAI only runs browser actions, "
+        f"Unsupported automation request: '{raw}'. For safety, HUGUR only runs browser actions, "
         "email compose, folder opens, clipboard copy, and allowlisted desktop apps.\n\n"
         + format_automation_help()
     )

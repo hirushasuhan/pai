@@ -357,7 +357,7 @@ class ModelCouncilRunner:
         )
 
         synthesis_prose = (
-            f"The PAI Model Council evaluated '{prompt}' across {len(models)} independent models "
+            f"The HUGUR Model Council evaluated '{prompt}' across {len(models)} independent models "
             f"({', '.join(models)}).{judge_note}\n\n"
             f"High-Confidence Convergence: Both {first_m} and {second_m} converge on the core outcome. "
             f"Specifically, {agreements[0]['finding']}.\n\n"
@@ -379,7 +379,7 @@ class ModelCouncilRunner:
     ) -> str:
         """Formats the result into the Perplexity Model Council production format."""
         lines = [
-            f"# PAI Model Council: Deliberation Report",
+            f"# HUGUR Model Council: Deliberation Report",
             f"**Query:** *{prompt}*",
             f"**Council Lineup:** {', '.join(models)}",
             "",

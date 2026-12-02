@@ -555,11 +555,14 @@ class TestInteractiveShellADR014(unittest.TestCase):
           - Contains the developer credit imported from DEVELOPER_CREDIT constant (Finding EW).
           - Preserves existing model, endpoint, offline notice, and stateless declarations (Finding EU).
         """
-        banner = get_shell_banner(color_enabled=False)
+        utf8_stream = DummyStream(encoding="utf-8", is_tty=True)
+        banner = get_shell_banner(color_enabled=False, stream=utf8_stream)
         self.assertIn("HUGUR AI Interactive Shell", banner)
         self.assertIn(DEVELOPER_CREDIT, banner)
-        self.assertIn("_   _ _   _  ____ _   _ ____", banner)
-        self.assertIn("|_| |_|\\___/ \\____|\\___/|_| \\_\\", banner)
+        self.assertIn("██╗  ██╗ ██╗   ██╗", banner)
+        ascii_stream = DummyStream(encoding="ascii", is_tty=True)
+        ascii_banner = get_shell_banner(color_enabled=False, stream=ascii_stream)
+        self.assertIn(" _   _  _   _   ____  _   _  ____", ascii_banner)
         self.assertIn("Model:", banner)
         self.assertIn("Endpoint: http://127.0.0.1:11434", banner)
         self.assertIn("Note: HUGUR AI gives the model your computer's date and time. It has no web access and its knowledge ends at a training cut-off.", banner)
@@ -581,8 +584,8 @@ class TestInteractiveShellADR014(unittest.TestCase):
         self.assertFalse(should_enable_color(mock_non_tty))
         plain_banner = get_shell_banner(color_enabled=False)
         self.assertNotIn("\033[", plain_banner)
-        plain_prompt = colorize("pai> ", BRIGHT_CYAN, False)
-        self.assertEqual(plain_prompt, "pai> ")
+        plain_prompt = colorize("hugur> ", BRIGHT_CYAN, False)
+        self.assertEqual(plain_prompt, "hugur> ")
 
         # Case B: NO_COLOR disables color even if isatty is True
         mock_tty = MagicMock()
@@ -600,10 +603,10 @@ class TestInteractiveShellADR014(unittest.TestCase):
             os.environ.pop("TERM", None)
             with patch("shell.enable_windows_vt", return_value=True):
                 self.assertTrue(should_enable_color(mock_tty))
-                colored_text = colorize("PAI", BRIGHT_CYAN, True)
-                self.assertIn("\033[96mPAI\033[0m", colored_text)
-                colored_prompt = colorize("pai> ", BRIGHT_CYAN, True)
-                self.assertIn("\033[96mpai> \033[0m", colored_prompt)
+                colored_text = colorize("HUGUR", BRIGHT_CYAN, True)
+                self.assertIn("\033[96mHUGUR\033[0m", colored_text)
+                colored_prompt = colorize("hugur> ", BRIGHT_CYAN, True)
+                self.assertIn("\033[96mhugur> \033[0m", colored_prompt)
                 colored_notice = colorize("Notice: time-sensitive", YELLOW, True)
                 self.assertIn("\033[33mNotice: time-sensitive\033[0m", colored_notice)
 
@@ -1443,7 +1446,7 @@ class TestInteractiveShellADR014(unittest.TestCase):
             self.assertEqual(snap[4], ref_lines[4].rstrip(), f"Turn {turn_idx}: Row 5 separator corrupted")
             # Prompt must never be on rows 1..5
             for r in range(5):
-                self.assertNotIn("pai>", snap[r], f"Turn {turn_idx}: prompt found on header row {r + 1}")
+                self.assertNotIn("hugur>", snap[r], f"Turn {turn_idx}: prompt found on header row {r + 1}")
 
     # -------------------------------------------------------------------------
     # 25. Milestone B2: Window Resize and Cursor Position Protection (Findings FL & FO)
@@ -1455,7 +1458,7 @@ class TestInteractiveShellADR014(unittest.TestCase):
           - Sets new DECSTBM scroll margins.
           - Explicitly positions cursor at bottom row of the new dimensions, counteracting
             the VT100 DECSTBM default home (1, 1) cursor reset.
-          - Next prompt 'pai>' is rendered at the bottom of the chat region, NEVER overwriting logo row 1.
+          - Next prompt 'hugur>' is rendered at the bottom of the chat region, NEVER overwriting logo row 1.
           - Verified across both smaller (20x70) and larger (35x100) resize events.
         """
         screen = VirtualTerminalScreen(rows=24, cols=80)
@@ -1483,13 +1486,13 @@ class TestInteractiveShellADR014(unittest.TestCase):
             self.assertEqual(screen.cursor_col, 1)
 
             # Prompt printed at current cursor position
-            stream.write("pai> ")
-            self.assertIn("pai>", screen.get_row(20))
+            stream.write("hugur> ")
+            self.assertIn("hugur>", screen.get_row(20))
 
-            # Header row 1 must remain intact and must NOT contain "pai>"
+            # Header row 1 must remain intact and must NOT contain "hugur>"
             ref_70 = get_pinned_header_lines(70, color_enabled=False, stream=stream)
             self.assertEqual(screen.get_row(1), ref_70[0].rstrip())
-            self.assertNotIn("pai>", screen.get_row(1))
+            self.assertNotIn("hugur>", screen.get_row(1))
 
         # Event B: Resize larger to 35 rows, 100 cols
         screen.resize(35, 100)
@@ -1503,13 +1506,13 @@ class TestInteractiveShellADR014(unittest.TestCase):
             self.assertEqual(screen.cursor_col, 1)
 
             # Prompt printed at row 35
-            stream.write("pai> ")
-            self.assertIn("pai>", screen.get_row(35))
+            stream.write("hugur> ")
+            self.assertIn("hugur>", screen.get_row(35))
 
             # Header row 1 intact and untouched
             ref_100 = get_pinned_header_lines(100, color_enabled=False, stream=stream)
             self.assertEqual(screen.get_row(1), ref_100[0].rstrip())
-            self.assertNotIn("pai>", screen.get_row(1))
+            self.assertNotIn("hugur>", screen.get_row(1))
 
     # -------------------------------------------------------------------------
     # 26. Milestone B2: Pinned /clear via Screen Model (Findings FL & FO)
@@ -1570,7 +1573,7 @@ class TestInteractiveShellADR014(unittest.TestCase):
         combined = "\n".join(outputs)
         self.assertIn("Sandbox execution boundary verified fail-closed.", combined)
         self.assertIn("Model: no model loaded yet | Endpoint: http://127.0.0.1:11434", combined)
-        self.assertIn("PAI gives the model your computer's date and time", combined)
+        self.assertIn("HUGUR AI gives the model your computer's date and time", combined)
         self.assertIn("no web access and its knowledge ends at a training cut-off", combined)
         self.assertIn("Stateless", combined)
         self.assertIn("Type /help for available commands or /exit to quit.", combined)
@@ -2758,7 +2761,7 @@ console.log('Playable Verified');
             def mock_offline_exec(argv):
                 exec_calls.append((argv, os.environ.get("PAI_DISABLE_CHAT_FAILOVER")))
                 print(
-                    "Error: Model generation failed: Local AI service (Ollama) is not running on 127.0.0.1:11434. Run 'pai setup' or start Ollama from the Start Menu.",
+                    "Error: Model generation failed: Local AI service (Ollama) is not running on 127.0.0.1:11434. Run 'hugur setup' or start Ollama from the Start Menu.",
                     file=sys.stderr,
                 )
                 return 2

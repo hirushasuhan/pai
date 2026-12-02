@@ -83,7 +83,7 @@ def is_bridge_server_running(timeout: float = 0.8) -> bool:
     try:
         req = urllib.request.Request(
             f"{BRIDGE_URL}/api/status",
-            headers={"User-Agent": "PAI-Launcher/1.3"},
+            headers={"User-Agent": "HUGUR-Launcher/1.5"},
         )
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             if resp.status != 200:
@@ -96,7 +96,7 @@ def is_bridge_server_running(timeout: float = 0.8) -> bool:
         # Verify update endpoints are alive
         req_up = urllib.request.Request(
             f"{BRIDGE_URL}/api/update/status",
-            headers={"User-Agent": "PAI-Launcher/1.3"},
+            headers={"User-Agent": "HUGUR-Launcher/1.5"},
         )
         with urllib.request.urlopen(req_up, timeout=timeout) as resp_up:
             return resp_up.status == 200

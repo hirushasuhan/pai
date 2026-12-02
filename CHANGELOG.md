@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.5.2-beta.2] — 2026-12-03 — HUGUR CLI Distribution, Final Copy Cleanup, Shortcut Refresh & Threat Model Sync
+
+### CLI Distribution & Safe PATH Registration
+- **`hugur.exe` in Installers & Release Packages**: Bundled `bin/hugur.exe` alongside `bin/pai.exe` across Inno Setup (`packaging/pai.iss`, `packaging/build_installer.py`), portable zip archives (`packaging/build_portable_zip.py`), and GitHub release packages (`tools/package_release.py`), with root ADR-005 `manifest.json` integrity entries for `bin/pai-core.exe`.
+- **Launcher Basename Routing**: Updated `packaging/launcher/launcher.c` so `hugur.exe` prints `hugur <ver>` and resolves `research/hugur.py` (with `research/pai.py` fallback) while preserving BCrypt SHA-256 verification and clean Python environment sanitization.
+- **Desktop User `PATH` Setup**: Added validated `ensure_hugur_cli_on_path()`, `_validate_safe_cli_dir()`, `_has_valid_cli_manifest()`, and native `winreg` `ensure_win32_user_path_dir()` in `desktop/bridge_server.py` (`test_desktop_security.py`), plus preserved root `manifest.json` during pending update extraction (`desktop/apply_pending_update.py`).
+
+### Final UI/CLI Copy Sync & Desktop Shortcut Refresh
+- **UI, Prompt & CLI Report Alignment**: Replaced remaining user-facing `"PAI"` labels in dynamic welcome screens, assistant placeholders, bridge responder labels, Truth Arbiter citations, agent team tables, terminal headers, and CLI report banners with `"HUGUR"` / `"HUGUR AI"` / `"HUGUR Studio"`.
+- **Desktop Shortcut & Asset Sync**: Updated `tools/create_desktop_shortcut.py`, `tools/update_installed_desktop_pai.py`, and `desktop/apply_pending_update.py` to replace legacy `PAI Studio.lnk` with `HUGUR Studio.lnk` (`hugur-desktop.exe` + monochrome `hugur.ico`) and keep flat install assets synchronized alongside `ui/` and `desktop/ui/`.
+
+### Documentation & Threat Model Synchronization
+- **Threat Model & Boundary Sync**: Updated `docs/TRUST_BOUNDARY_DIAGRAM.md`, `docs/STRIDE_THREAT_MODEL.md`, `docs/THREAT_MODEL.md`, `README.md`, `docs/ARCHITECTURE.md`, and `docs/ROADMAP.md` for `v1.5.2-beta.2` and `461e1c6`/`5036866` security boundaries (`B4`, `B8`, `T28`, `T35`, `T37`), and removed duplicated `STRIDE_THREAT_MODEL.md` section headers.
+
 ## [1.5.2-beta.1] — 2026-12-02 — HUGUR AI Rebrand, Monochrome Branding Assets & Project-HUGUR Auto-Updater
 
 ### Brand Identity & Iconography
