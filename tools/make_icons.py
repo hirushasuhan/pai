@@ -110,6 +110,10 @@ def generate_assets(
         square_logo.save(ui_ico, format="ICO", sizes=ico_sizes)
         results["ui_ico"] = ui_ico
 
+        ui_legacy_ico = ui_assets_dir / "pai.ico"
+        square_logo.save(ui_legacy_ico, format="ICO", sizes=ico_sizes)
+        results["ui_legacy_ico"] = ui_legacy_ico
+
     # 6. Tauri 2.0 RGBA PNG + ICO icons
     if tauri_icons_dir is not None:
         square_rgba = square_logo.convert("RGBA")

@@ -280,7 +280,7 @@ class TestBridgeStaticUIResolution(unittest.TestCase):
 
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/favicon.ico", timeout=5) as resp:
             self.assertEqual(resp.status, 200)
-            self.assertEqual(resp.read(), (REPO_ROOT / "desktop" / "ui" / "assets" / "pai.ico").read_bytes())
+            self.assertEqual(resp.read(), (REPO_ROOT / "desktop" / "ui" / "assets" / "hugur.ico").read_bytes())
 
         # Negative control: nonexistent static asset must return 404
         with self.assertRaises(urllib.error.HTTPError) as ctx:

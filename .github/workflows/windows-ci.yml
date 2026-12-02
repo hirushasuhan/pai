@@ -126,6 +126,7 @@ jobs:
       - name: Rust Win32 Telemetry Check
         working-directory: core
         run: |
+          cargo build
           cargo run -- --telemetry
           cargo run -- --telemetry --json
 

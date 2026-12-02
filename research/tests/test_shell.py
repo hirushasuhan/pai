@@ -987,7 +987,7 @@ class TestInteractiveShellADR014(unittest.TestCase):
             self.assertIn("\033[6;24r\033[6;1H", raw_stream_output)
 
             # Must write header containing logo and info
-            self.assertIn("PAI dev", raw_stream_output)
+            self.assertIn("HUGUR dev", raw_stream_output)
             self.assertIn("Developed by Hirusha Suhan", raw_stream_output)
 
             # Cleanup must restore full margins (\033[r) and cursor attributes
@@ -1271,9 +1271,16 @@ class TestInteractiveShellADR014(unittest.TestCase):
         self.assertIsNone(spinner_disabled._thread)
         spinner_disabled.stop()
 
-        # Simulated TTY: enabled
+        # TERM=dumb: disabled even on TTY
+        with patch.dict(os.environ, {"TERM": "dumb"}):
+            dumb_stream = DummyStream(encoding="utf-8", is_tty=True)
+            spinner_dumb = ThinkingSpinner(dumb_stream)
+            self.assertFalse(spinner_dumb.enabled)
+
+        # Simulated TTY with capable TERM: enabled
         tty_stream = DummyStream(encoding="utf-8", is_tty=True)
-        spinner_enabled = ThinkingSpinner(tty_stream)
+        with patch.dict(os.environ, {"TERM": "xterm-256color"}):
+            spinner_enabled = ThinkingSpinner(tty_stream)
         self.assertTrue(spinner_enabled.enabled)
 
         spinner_enabled.start()
@@ -1649,7 +1656,7 @@ class TestInteractiveShellADR014(unittest.TestCase):
             self.assertEqual(ver, "1.1.0-rc2")
             info = get_shell_info_line(80, color_enabled=False, install_root=temp_root)
             self.assertIn("1.1.0-rc2", info)
-            self.assertIn("PAI 1.1.0-rc2", info)
+            self.assertIn("HUGUR 1.1.0-rc2", info)
 
             # Module-relative discovery via shell.__file__ resolution
             mock_file = str(temp_root / "research" / "shell.py")
@@ -1657,7 +1664,7 @@ class TestInteractiveShellADR014(unittest.TestCase):
                 self.assertEqual(get_install_root_version(), "1.1.0-rc2")
                 header_lines = get_pinned_header_lines(80, color_enabled=False)
                 self.assertIn("1.1.0-rc2", header_lines[3])
-                self.assertIn("PAI 1.1.0-rc2", header_lines[3])
+                self.assertIn("HUGUR 1.1.0-rc2", header_lines[3])
 
     def test_shell_finding_fp_manifest_missing_source_checkout(self) -> None:
         """
@@ -1670,19 +1677,19 @@ class TestInteractiveShellADR014(unittest.TestCase):
             self.assertEqual(ver, "dev")
             info = get_shell_info_line(80, color_enabled=False, install_root=temp_root)
             self.assertIn("dev", info)
-            self.assertIn("PAI dev", info)
+            self.assertIn("HUGUR dev", info)
 
             mock_file = str(temp_root / "research" / "shell.py")
             with patch.object(shell, "__file__", mock_file):
                 self.assertEqual(get_install_root_version(), "dev")
                 header_lines = get_pinned_header_lines(80, color_enabled=False)
                 self.assertIn("dev", header_lines[3])
-                self.assertIn("PAI dev", header_lines[3])
+                self.assertIn("HUGUR dev", header_lines[3])
 
         # Current source repository has no manifest.json at repo root -> must return 'dev'
         self.assertEqual(get_install_root_version(), "dev")
         current_header = get_pinned_header_lines(80, color_enabled=False)
-        self.assertIn("PAI dev", current_header[3])
+        self.assertIn("HUGUR dev", current_header[3])
 
     def test_shell_finding_fp_manifest_malformed(self) -> None:
         """
@@ -1705,7 +1712,7 @@ class TestInteractiveShellADR014(unittest.TestCase):
                 ver = get_install_root_version(temp_root)
                 self.assertEqual(ver, "dev", f"Failed to fallback to 'dev' for payload: {payload}")
                 info = get_shell_info_line(80, color_enabled=False, install_root=temp_root)
-                self.assertIn("PAI dev", info)
+                self.assertIn("HUGUR dev", info)
 
     def test_shell_finding_fp_no_v110_literal_in_research_grep(self) -> None:
         """

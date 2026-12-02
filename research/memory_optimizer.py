@@ -96,7 +96,7 @@ def get_top_external_memory_consumers(limit: int = 5) -> List[Dict[str, Any]]:
         return []
     ps_cmd = (
         "Get-Process | Where-Object { $_.WorkingSet64 -gt 120MB -and $_.ProcessName -notmatch "
-        "'^(Memory Compression|System|Idle|Registry|svchost|dwm|csrss|lsass|MsMpEng|pai-desktop|pythonw|python)$' } | "
+        "'^(Memory Compression|System|Idle|Registry|svchost|dwm|csrss|lsass|MsMpEng|hugur-desktop|pai-desktop|pythonw|python)$' } | "
         "Group-Object ProcessName | ForEach-Object { [PSCustomObject]@{ name = $_.Name; "
         "ram_mb = [math]::Round((($_.Group | Measure-Object WorkingSet64 -Sum).Sum / 1MB), 1) } } | "
         f"Sort-Object ram_mb -Descending | Select-Object -First {int(limit)} | ConvertTo-Json -Compress"

@@ -461,9 +461,9 @@ def get_shell_info_line(cols: int, color_enabled: bool = False, install_root: Op
     """Returns width-adaptive info line declaring model, offline/stateless mode, and provenance."""
     model_name = get_resident_model_name()
     ver = get_install_root_version(install_root)
-    full_info = f"PAI {ver} | Model: {model_name} | Offline/Stateless | Developed by Hirusha Suhan"
-    medium_info = f"PAI {ver} | Model: {model_name} | Offline | Developed by Hirusha Suhan"
-    compact_info = f"PAI {ver} | Model: {model_name} | Offline | Hirusha Suhan"
+    full_info = f"HUGUR {ver} | Model: {model_name} | Offline/Stateless | Developed by Hirusha Suhan"
+    medium_info = f"HUGUR {ver} | Model: {model_name} | Offline | Developed by Hirusha Suhan"
+    compact_info = f"HUGUR {ver} | Model: {model_name} | Offline | Hirusha Suhan"
     if len(full_info) <= cols:
         info_text = full_info
     elif len(medium_info) <= cols:
@@ -471,7 +471,7 @@ def get_shell_info_line(cols: int, color_enabled: bool = False, install_root: Op
     elif len(compact_info) <= cols:
         info_text = compact_info
     else:
-        info_text = f"PAI {ver} | {model_name} | Offline"
+        info_text = f"HUGUR {ver} | {model_name} | Offline"
     return colorize(info_text, DIM, color_enabled)
 
 

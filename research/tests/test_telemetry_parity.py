@@ -23,13 +23,15 @@ from hardware_telemetry import HardwareTelemetry
 class TestTelemetryParity(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        # Locate pai-core executable
+        # Locate hugur-core.exe or pai-core.exe executable
         repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-        exe_path = os.path.join(repo_root, "core", "target", "debug", "pai-core.exe")
-        if not os.path.exists(exe_path):
-            # Try release if debug doesn't exist
-            exe_path = os.path.join(repo_root, "core", "target", "release", "pai-core.exe")
-        cls.exe_path = exe_path
+        candidates = [
+            os.path.join(repo_root, "core", "target", "debug", "hugur-core.exe"),
+            os.path.join(repo_root, "core", "target", "debug", "pai-core.exe"),
+            os.path.join(repo_root, "core", "target", "release", "hugur-core.exe"),
+            os.path.join(repo_root, "core", "target", "release", "pai-core.exe"),
+        ]
+        cls.exe_path = next((p for p in candidates if os.path.exists(p)), candidates[0])
 
     def test_rust_binary_exists(self):
         if sys.platform != "win32":

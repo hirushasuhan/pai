@@ -17,7 +17,7 @@ if str(RESEARCH_DIR) not in sys.path:
 import automation as auto_mod
 import desktop_control as dc_mod
 import desktop_orchestrator as orch_mod
-from capabilities import PermissionDenied
+PermissionDenied = dc_mod.PermissionDenied
 
 
 class TestDesktopControlAndOrchestrator(unittest.TestCase):
@@ -107,6 +107,9 @@ class TestDesktopControlAndOrchestrator(unittest.TestCase):
             ctrl.mouse_click(500, 500)
         with self.assertRaises(PermissionDenied):
             ctrl.focus_window("PAI Studio")
+        with self.assertRaises(PermissionDenied):
+            ctrl.focus_window("HUGUR Studio")
+        self.assertTrue(dc_mod.is_self_window("HUGUR Studio", "hugur-desktop.exe"))
 
     # ------------------------------------------------------------------
     # 3. Orchestrator HITL Approve & Send + Vision Fallback

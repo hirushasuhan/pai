@@ -1396,7 +1396,7 @@ def build_parser(prog: Optional[str] = None) -> argparse.ArgumentParser:
     p_voice.add_argument("--json", action="store_true", help="Output profile in JSON format")
 
     # Cowork Workstation CLI
-    p_cowork = subparsers.add_parser("cowork", help="PAI Cowork collaborative task orchestrator and connected folders")
+    p_cowork = subparsers.add_parser("cowork", help="HUGUR Cowork collaborative task orchestrator and connected folders")
     p_cowork.add_argument("cowork_action", choices=["list", "new", "folders", "mount"], nargs="?", default="list", help="Cowork action")
     p_cowork.add_argument("--title", type=str, default="Task", help="Task title")
     p_cowork.add_argument("--goal", type=str, default="", help="Task goal / instructions")
@@ -1405,13 +1405,13 @@ def build_parser(prog: Optional[str] = None) -> argparse.ArgumentParser:
     p_cowork.add_argument("--json", action="store_true", help="Output in JSON format")
 
     # Model Council CLI (Perplexity Model Council Pattern)
-    p_council = subparsers.add_parser("council", help="PAI Model Council multi-model deliberation & consensus synthesis")
+    p_council = subparsers.add_parser("council", help="HUGUR Model Council multi-model deliberation & consensus synthesis")
     p_council.add_argument("prompt", type=str, help="Research or architectural decision prompt")
     p_council.add_argument("--models", type=str, default="", help="Comma-separated model names (e.g. qwen3.5:4b,llama3.2:3b)")
     p_council.add_argument("--json", action="store_true", help="Output in JSON format")
 
     # Cloud AI & Universal Free LLM Pool CLI
-    p_cloud = subparsers.add_parser("cloud", help="PAI Universal Cloud AI & Free LLM Pool Management")
+    p_cloud = subparsers.add_parser("cloud", help="HUGUR Universal Cloud AI & Free LLM Pool Management")
     p_cloud.add_argument("cloud_action", choices=["status", "list", "set-key", "remove-key", "test", "model"], nargs="?", default="status", help="Cloud action")
     p_cloud.add_argument("--provider", type=str, default="", help="Cloud provider (e.g. gemini, groq, cerebras, openrouter)")
     p_cloud.add_argument("--key", type=str, default="", help="API key to add or remove")

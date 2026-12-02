@@ -42,7 +42,14 @@ except ModuleNotFoundError:
 _DEFAULT_TIMEOUT_SEC = 12.0
 _MAX_UIA_NODES = 120
 _MAX_TITLE_LEN = 140
-_SELF_WINDOW_MARKERS = ("pai studio", "personal agentic ai", "pai-desktop")
+_SELF_WINDOW_MARKERS = (
+    "hugur studio",
+    "hugur ai",
+    "hugur-desktop",
+    "pai studio",
+    "personal agentic ai",
+    "pai-desktop",
+)
 
 # Hotkeys blocked from unattended execution to protect system state
 _BLOCKED_HOTKEYS = frozenset({
@@ -120,10 +127,10 @@ def sanitize_desktop_state(raw_state: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def is_self_window(title: str, process: str = "") -> bool:
-    """Return True if a window belongs to PAI Desktop itself (self-click guard)."""
+    """Return True if a window belongs to HUGUR / PAI Desktop itself (self-click guard)."""
     t_low = (title or "").lower()
     p_low = (process or "").lower()
-    if "pai-desktop" in p_low:
+    if "hugur-desktop" in p_low or "pai-desktop" in p_low:
         return True
     return any(marker in t_low for marker in _SELF_WINDOW_MARKERS)
 
